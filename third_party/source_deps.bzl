@@ -77,9 +77,9 @@ def load_source_dependencies():
     if not native.existing_rule("com_github_stellarcorp_stm32_libraries"):
         http_archive(
             name = "com_github_stellarcorp_stm32_libraries",
-            sha256 = "28f7fa863f02ae98a712313fbf05b03548f6d62a54cb472f32e9c60ac5af65d0",
+            sha256 = "4140922769ea2c5fdfb80722cd2e63ffae5fa245de0427f802b3d7e819cfc7c6",
             urls = [
-                "https://github.com/stellarcorp/stm32_libraries/archive/4671e6cabe101c109cf5f745e6a52166fa87641a.tar.gz",
+                "https://github.com/stellarcorp/stm32_libraries/archive/e595c35c66c86adae9ecec415255746b870a746e.tar.gz",
             ],
-            strip_prefix = "stm32_libraries-4671e6cabe101c109cf5f745e6a52166fa87641a",
+            strip_prefix = "stm32_libraries-e595c35c66c86adae9ecec415255746b870a746e",
         )
