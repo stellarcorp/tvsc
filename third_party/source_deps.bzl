@@ -78,6 +78,9 @@ def load_source_dependencies():
         http_archive(
             name = "com_github_stellarcorp_stm32_libraries",
             sha256 = "4140922769ea2c5fdfb80722cd2e63ffae5fa245de0427f802b3d7e819cfc7c6",
+            patches = [
+                "//third_party/stm32:enable_adc_callbacks.patch",
+            ],
             urls = [
                 "https://github.com/stellarcorp/stm32_libraries/archive/e595c35c66c86adae9ecec415255746b870a746e.tar.gz",
             ],

@@ -1,0 +1,11 @@
+--- STM32Cube_FW_L4/Drivers/STM32L4xx_HAL_Driver/Inc/stm32l4xx_hal_conf.h	2026-11-20 05:47:21.376714359 -0500
++++ STM32Cube_FW_L4/Drivers/STM32L4xx_HAL_Driver/Inc/stm32l4xx_hal_conf.h.with_adc_callbacks	2026-11-21 08:25:36.968117294 -0500
+@@ -200,7 +200,7 @@
+   *        for each PPP peripheral).
+   */
+ #ifndef USE_HAL_ADC_REGISTER_CALLBACKS
+-#define USE_HAL_ADC_REGISTER_CALLBACKS        0U
++#define USE_HAL_ADC_REGISTER_CALLBACKS        1U
+ #endif
+ 
+ #ifndef USE_HAL_CAN_REGISTER_CALLBACKS
