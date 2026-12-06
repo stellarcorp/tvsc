@@ -8,6 +8,7 @@
 
 #include "buffer/buffer_allocator.h"
 #include "hal2/devices/device.h"
+#include "hal2/dma/stream.h"
 #include "hal2/gpio/gpio.h"
 #include "hal2/timer/timer.h"
 
@@ -57,13 +58,14 @@ class AdcSessionConfiguration final {
   std::array<gpio::PinRef, 16> pins{};
   size_t pin_count{0};
   buffer::BufferRef buffer{nullptr, 0};
+  dma::StreamCallback callback{};
+  StreamMode stream_mode{StreamMode::SingleScan};
+  Resolution resolution{Resolution::Bits12};
+  SampleCycles sample_cycles{DEFAULT_SAMPLE_CYCLES};
+  Alignment alignment{Alignment::Right};
   // TODO(james): Placeholder. Triggering conversions with a timer is not yet supported.
   timer::Timer* timer{nullptr};
-  Resolution resolution{Resolution::Bits12};
-  Alignment alignment{Alignment::Right};
-  StreamMode stream_mode{StreamMode::SingleScan};
   TriggerEdge trigger_edge{TriggerEdge::Rising};
-  SampleCycles sample_cycles{DEFAULT_SAMPLE_CYCLES};
 
   constexpr AdcSessionConfiguration& include_pin(gpio::PinRef pin) noexcept {
     pins.at(pin_count++) = pin;

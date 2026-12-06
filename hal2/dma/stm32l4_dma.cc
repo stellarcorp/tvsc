@@ -1,5 +1,6 @@
 #include "hal2/dma/stm32l4_dma.h"
 
+#include <array>
 #include <stdexcept>
 
 #include "error/except.h"
@@ -62,32 +63,33 @@ constexpr uint32_t translate_priority(DmaSessionConfiguration::Priority priority
 
 Stm32L4DmaController::Stm32L4DmaController(uint8_t controller_index) noexcept
     : controller_index_(controller_index) {
+  instances.at(controller_index_) = this;
   // Statically bind each handle instance to its corresponding physical STM32L4 channel.
   for (size_t i = 0; i < NUM_CHANNELS; ++i) {
-    auto& hdma = hdma_handles_[i];
+    auto& dma_channel = channel_handles_[i];
 
     if (controller_index_ == 0) {
       switch (i) {
         case 0:
-          hdma.Instance = DMA1_Channel1;
+          dma_channel.Instance = DMA1_Channel1;
           break;
         case 1:
-          hdma.Instance = DMA1_Channel2;
+          dma_channel.Instance = DMA1_Channel2;
           break;
         case 2:
-          hdma.Instance = DMA1_Channel3;
+          dma_channel.Instance = DMA1_Channel3;
           break;
         case 3:
-          hdma.Instance = DMA1_Channel4;
+          dma_channel.Instance = DMA1_Channel4;
           break;
         case 4:
-          hdma.Instance = DMA1_Channel5;
+          dma_channel.Instance = DMA1_Channel5;
           break;
         case 5:
-          hdma.Instance = DMA1_Channel6;
+          dma_channel.Instance = DMA1_Channel6;
           break;
         case 6:
-          hdma.Instance = DMA1_Channel7;
+          dma_channel.Instance = DMA1_Channel7;
           break;
         default:
           __builtin_unreachable();
@@ -95,25 +97,25 @@ Stm32L4DmaController::Stm32L4DmaController(uint8_t controller_index) noexcept
     } else if (controller_index_ == 1) {
       switch (i) {
         case 0:
-          hdma.Instance = DMA2_Channel1;
+          dma_channel.Instance = DMA2_Channel1;
           break;
         case 1:
-          hdma.Instance = DMA2_Channel2;
+          dma_channel.Instance = DMA2_Channel2;
           break;
         case 2:
-          hdma.Instance = DMA2_Channel3;
+          dma_channel.Instance = DMA2_Channel3;
           break;
         case 3:
-          hdma.Instance = DMA2_Channel4;
+          dma_channel.Instance = DMA2_Channel4;
           break;
         case 4:
-          hdma.Instance = DMA2_Channel5;
+          dma_channel.Instance = DMA2_Channel5;
           break;
         case 5:
-          hdma.Instance = DMA2_Channel6;
+          dma_channel.Instance = DMA2_Channel6;
           break;
         case 6:
-          hdma.Instance = DMA2_Channel7;
+          dma_channel.Instance = DMA2_Channel7;
           break;
         default:
           __builtin_unreachable();
@@ -163,25 +165,25 @@ bool Stm32L4DmaController::in_use(uint8_t channel_index) noexcept {
 
 void Stm32L4DmaController::configure(uint8_t channel_index,
                                      const DmaSessionConfiguration& config) noexcept {
-  auto* hdma = &hdma_handles_.at(channel_index);
+  auto& dma_channel = channel_handles_.at(channel_index);
 
-  hdma->Init.Direction = translate_direction(config.direction);
-  hdma->Init.PeriphInc = DMA_PINC_DISABLE;
-  hdma->Init.MemInc = DMA_MINC_ENABLE;
-  hdma->Init.PeriphDataAlignment = translate_data_width(config.peripheral_data_width);
-  hdma->Init.MemDataAlignment = translate_data_width(config.memory_data_width);
-  hdma->Init.Mode = translate_stream_mode(config.stream_mode);
-  hdma->Init.Priority = translate_priority(config.priority);
+  dma_channel.Init.Direction = translate_direction(config.direction);
+  dma_channel.Init.PeriphInc = DMA_PINC_DISABLE;
+  dma_channel.Init.MemInc = DMA_MINC_ENABLE;
+  dma_channel.Init.PeriphDataAlignment = translate_data_width(config.peripheral_data_width);
+  dma_channel.Init.MemDataAlignment = translate_data_width(config.memory_data_width);
+  dma_channel.Init.Mode = translate_stream_mode(config.stream_mode);
+  dma_channel.Init.Priority = translate_priority(config.priority);
 
-  HAL_DMA_Init(hdma);
+  HAL_DMA_Init(&dma_channel);
 }
 
 void* Stm32L4DmaController::implementation_handle(uint8_t channel_index) noexcept {
-  return static_cast<void*>(&hdma_handles_.at(channel_index));
+  return static_cast<void*>(&channel_handles_.at(channel_index));
 }
 
 const void* Stm32L4DmaController::implementation_handle(uint8_t channel_index) const noexcept {
-  return static_cast<const void*>(&hdma_handles_.at(channel_index));
+  return static_cast<const void*>(&channel_handles_.at(channel_index));
 }
 
 }  // namespace tvsc::hal2::dma

@@ -2,6 +2,7 @@ cc_library(
     name = "dma_headers",
     hdrs = [
         "dma.h",
+        "stream.h",
     ],
     deps = [
         "//error",

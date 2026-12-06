@@ -7,12 +7,16 @@
 
 namespace tvsc::hal2::adc {
 
+template <size_t INDEX>
+concept ValidAdcIndex = (INDEX < Stm32L4Adc::num_adcs());
+
 template <typename DeviceRegistry, typename Board, size_t INDEX, size_t DMA_CONTROLLER_INDEX,
           uint8_t CHANNEL_INDEX>
 class Stm32L4AdcAccessor;
 
 template <typename DeviceRegistry, typename Board, size_t DMA_CONTROLLER_INDEX,
           uint8_t CHANNEL_INDEX>
+  requires ValidAdcIndex<0>
 class Stm32L4AdcAccessor<DeviceRegistry, Board, 0, DMA_CONTROLLER_INDEX, CHANNEL_INDEX> {
  private:
   static constexpr devices::DeviceId DMA_CONTROLLER_ID{devices::Facility::DMA_FACILITY,
@@ -28,6 +32,7 @@ class Stm32L4AdcAccessor<DeviceRegistry, Board, 0, DMA_CONTROLLER_INDEX, CHANNEL
 
 template <typename DeviceRegistry, typename Board, size_t DMA_CONTROLLER_INDEX,
           uint8_t CHANNEL_INDEX>
+  requires ValidAdcIndex<1>
 class Stm32L4AdcAccessor<DeviceRegistry, Board, 1, DMA_CONTROLLER_INDEX, CHANNEL_INDEX> {
  private:
   static constexpr devices::DeviceId DMA_CONTROLLER_ID{devices::Facility::DMA_FACILITY,

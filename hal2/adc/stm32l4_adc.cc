@@ -15,13 +15,7 @@
 namespace tvsc::hal2::adc {
 
 // Cache of the last measured values for each ADC.
-#if defined(ADC3)
-DEBUG_VAR std::array<uint16_t, 3> adc_measured_values{};
-#elif defined(ADC2)
-DEBUG_VAR std::array<uint16_t, 2> adc_measured_values{};
-#else
-DEBUG_VAR std::array<uint16_t, 1> adc_measured_values{};
-#endif
+DEBUG_VAR std::array<uint16_t, Stm32L4Adc::NUM_ADCS> adc_measured_values{};
 
 [[nodiscard]] constexpr inline uint32_t get_channel(uint8_t adc_index, gpio::PinRef pin) noexcept {
   switch (adc_index) {
@@ -346,6 +340,18 @@ void Stm32L4Adc::start(const AdcSessionConfiguration& config) noexcept {
   configure_dma(dma_channel_, config, adc_index_);
 
   configure_adc(adc_, config);
+
+  if (config.callback.callback != nullptr) {
+    isr_callback_configurations_[adc_index_] = config.callback;
+    HAL_ADC_RegisterCallback(&adc_, HAL_ADC_CONVERSION_HALF_CB_ID, isr_callbacks_[adc_index_]);
+    HAL_ADC_RegisterCallback(&adc_, HAL_ADC_CONVERSION_COMPLETE_CB_ID, isr_callbacks_[adc_index_]);
+    HAL_ADC_RegisterCallback(&adc_, HAL_ADC_ERROR_CB_ID, isr_callbacks_[adc_index_]);
+  } else {
+    isr_callback_configurations_[adc_index_] = {};
+    HAL_ADC_UnRegisterCallback(&adc_, HAL_ADC_CONVERSION_HALF_CB_ID);
+    HAL_ADC_UnRegisterCallback(&adc_, HAL_ADC_CONVERSION_COMPLETE_CB_ID);
+    HAL_ADC_UnRegisterCallback(&adc_, HAL_ADC_ERROR_CB_ID);
+  }
 
   for (uint32_t i = 0; i < config.pin_count; ++i) {
     configure_adc_channel(adc_, adc_index_, config, i);
