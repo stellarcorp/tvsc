@@ -11,11 +11,11 @@ template <Facility F, size_t INDEX, typename T>
 struct has_matching_accessor_name : std::false_type {};
 
 template <typename T, DeviceId ID>
-concept ValidDeviceAccessor =                                        //
-    has_matching_accessor_name<ID.facility, ID.index, T>::value and  //
+concept ValidDeviceAccessor =  //
     requires(T t) {
       { t.get() };
-    } and  //
+    } and                                                            //
+    has_matching_accessor_name<ID.facility, ID.index, T>::value and  //
     true;
 
 // Rules to enforce the naming conventions for each facility.
