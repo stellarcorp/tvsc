@@ -434,25 +434,6 @@ struct DeviceDefinition<devices::Facility::ADC_FACILITY, 0> final
   }
 };
 
-template <>
-struct DeviceDefinition<devices::Facility::ADC_FACILITY, 1> final
-    : public devices::UnconfigurableDevice {
-  static constexpr const char* name() noexcept { return "adc2"; }
-
-  static constexpr devices::DeviceId id() noexcept { return {devices::Facility::ADC_FACILITY, 1}; }
-
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
-  using accessor = adc::Stm32L4AdcAccessor<DeviceRegistry, Board, /* ADC2 */ 1, /* DMA1 */ 0,
-                                           /* Channel 2 */ 1>;
-
-  static constexpr auto dependencies(const configuration&) noexcept {
-    return std::array{
-        devices::DeviceId{devices::Facility::RCC_FACILITY, 0},  //
-        devices::DeviceId{devices::Facility::DMA_FACILITY, 0}   //
-    };
-  }
-};
-
 /**
  * Configuration for the board identification facility.
  */
@@ -531,9 +512,6 @@ static_assert(devices::ValidDeviceDefinition<
 
 static_assert(devices::ValidDeviceDefinition<
               typename Board::template devices<devices::Facility::ADC_FACILITY, 0>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::ADC_FACILITY, 1>, Board>);
 
 static_assert(devices::ValidDeviceDefinition<
               typename Board::template devices<devices::Facility::BOARD_IDENTIFICATION_FACILITY, 0>,
