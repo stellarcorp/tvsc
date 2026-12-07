@@ -8,7 +8,7 @@
 namespace tvsc::hal2::adc {
 
 template <size_t INDEX>
-concept ValidAdcIndex = (INDEX < Stm32L4Adc::num_adcs());
+concept ValidAdcIndex = (INDEX < Stm32L4Adc::NUM_ADCS);
 
 template <typename DeviceRegistry, typename Board, size_t INDEX, size_t DMA_CONTROLLER_INDEX,
           uint8_t CHANNEL_INDEX>
