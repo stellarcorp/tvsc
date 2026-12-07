@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <span>
@@ -13,8 +12,6 @@
 #include "hal2/timer/timer.h"
 
 namespace tvsc::hal2::adc {
-
-using namespace std::chrono_literals;
 
 class AdcSessionConfiguration final {
  public:
