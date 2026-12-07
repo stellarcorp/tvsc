@@ -3,6 +3,7 @@
 #include "hal2/adc/adc.h"
 #include "hal2/adc/stm32l4_adc.h"
 #include "hal2/devices/device.h"
+#include "hal2/devices/device_accessors.h"
 #include "hal2/devices/device_definitions.h"
 
 namespace tvsc::hal2::adc {
