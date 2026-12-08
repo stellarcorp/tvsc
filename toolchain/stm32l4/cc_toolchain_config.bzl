@@ -117,7 +117,7 @@ def _impl(ctx):
                 flag_groups = [
                     flag_group(
                         flags = [
-                            "-Wall",
+                            "-std=c17",
                         ],
                     ),
                 ],
@@ -127,6 +127,7 @@ def _impl(ctx):
                 flag_groups = [
                     flag_group(
                         flags = [
+                            "-std=c++20",
                             "-fno-exceptions",
                             "-fno-rtti",
                             "-fno-use-cxa-atexit",
