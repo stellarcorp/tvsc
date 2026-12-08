@@ -9,7 +9,7 @@
 #pragma once
 
 #ifndef PLATFORM_OS_NONE
-#include "error/except_with_glog.h"
+#include "error/except_with_glog.h"  // IWYU pragma: export
 #else
-#include "error/except_no_output.h"
+#include "error/except_no_output.h"  // IWYU pragma: export
 #endif

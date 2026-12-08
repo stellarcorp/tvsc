@@ -6,6 +6,7 @@
  * without exception support, this exception is treated as an uncaught exception and results in
  * terminating the program.
  */
+// IWYU pragma: private, include "error/except.h"
 #pragma once
 
 #include <stdexcept>
