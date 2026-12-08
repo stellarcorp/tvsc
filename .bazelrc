@@ -20,18 +20,12 @@ build:linux --config=c++20
 build:c++20 --cxxopt -std=c++20
 build:c++23 --cxxopt -std=c++23
 build:c++26 --cxxopt -std=c++26
-# And equivalent C dialects. Note that we tie the C and C++ dialects together; choosing the C++
-# dialect also chooses the C dialect. This design choice is arbitrary.
-# Again, these override the dialect set by the toolchain. By default, these are unused.
-build:c++20 --copt -std=c17
-build:c++23 --copt -std=c23
-build:c++26 --copt -std=c23
 
 # Setting to enable platform builds.
 build:platform_build --incompatible_enable_cc_toolchain_resolution
 
 build:nucleo_l412kb --platforms=//platforms:nucleo_l412kb
-build:nucleo_l412kb --cpu=armv7e-mf-stm32-l412 --crosstool_top=//toolchain/stm32l4:gcc_toolchain --host_crosstool_top=@bazel_tools//tools/cpp:toolchain
+build:nucleo_l412kb --platform_suffix=nucleo_l412kb
 build:nucleo_l412kb --copt -DEMBEDDED_PLATFORM
 build:nucleo_l412kb --copt -DSTM32L412xx
 build:nucleo_l412kb --copt -DSTM32L412KBU6
@@ -39,7 +33,7 @@ build:nucleo_l412kb --copt -DNUCLEO_BOARD
 build:nucleo_l412kb --copt -DNUCLEO_L412KB
 
 build:nucleo_l432kc --platforms=//platforms:nucleo_l432kc
-build:nucleo_l432kc --cpu=armv7e-mf-stm32-l432 --crosstool_top=//toolchain/stm32l4:gcc_toolchain --host_crosstool_top=@bazel_tools//tools/cpp:toolchain
+build:nucleo_l432kc --platform_suffix=nucleo_l432kc
 build:nucleo_l432kc --copt -DEMBEDDED_PLATFORM
 build:nucleo_l432kc --copt -DSTM32L432xx
 build:nucleo_l432kc --copt -DSTM32L432KCU6
@@ -47,7 +41,7 @@ build:nucleo_l432kc --copt -DNUCLEO_BOARD
 build:nucleo_l432kc --copt -DNUCLEO_L432KC
 
 build:nucleo_l452re --platforms=//platforms:nucleo_l452re
-build:nucleo_l452re --cpu=armv7e-mf-stm32-l452 --crosstool_top=//toolchain/stm32l4:gcc_toolchain --host_crosstool_top=@bazel_tools//tools/cpp:toolchain
+build:nucleo_l452re --platform_suffix=nucleo_l452re
 build:nucleo_l452re --copt -DEMBEDDED_PLATFORM
 build:nucleo_l452re --copt -DSTM32L452xx
 build:nucleo_l452re --copt -DSTM32L452RET6
@@ -55,7 +49,7 @@ build:nucleo_l452re --copt -DNUCLEO_BOARD
 build:nucleo_l452re --copt -DNUCLEO_L452RE
 
 build:feature_bringup --platforms=//platforms:feature_bringup
-build:feature_bringup --cpu=armv7e-mf-stm32-l452 --crosstool_top=//toolchain/stm32l4:gcc_toolchain --host_crosstool_top=@bazel_tools//tools/cpp:toolchain
+build:feature_bringup --platform_suffix=feature_bringup
 build:feature_bringup --copt -DEMBEDDED_PLATFORM
 build:feature_bringup --copt -DSTM32L452xx
 build:feature_bringup --copt -DSTM32L452RCT6
@@ -63,7 +57,7 @@ build:feature_bringup --copt -DSATELLITE
 build:feature_bringup --copt -DFEATURE_BRINGUP
 
 build:cheerful_coffee --platforms=//platforms:cheerful_coffee
-build:cheerful_coffee --cpu=armv7e-mf-stm32-l452 --crosstool_top=//toolchain/stm32l4:gcc_toolchain --host_crosstool_top=@bazel_tools//tools/cpp:toolchain
+build:cheerful_coffee --platform_suffix=cheerful_coffee
 build:cheerful_coffee --copt -DEMBEDDED_PLATFORM
 build:cheerful_coffee --copt -DSTM32L452xx
 build:cheerful_coffee --copt -DSTM32L452RCT6
@@ -71,7 +65,7 @@ build:cheerful_coffee --copt -DSATELLITE
 build:cheerful_coffee --copt -DCHEERFUL_COFFEE
 
 build:defiant_dumpling --platforms=//platforms:defiant_dumpling
-build:defiant_dumpling --cpu=armv7e-mf-stm32-l452 --crosstool_top=//toolchain/stm32l4:gcc_toolchain --host_crosstool_top=@bazel_tools//tools/cpp:toolchain
+build:defiant_dumpling --platform_suffix=defiant_dumpling
 build:defiant_dumpling --copt -DEMBEDDED_PLATFORM
 build:defiant_dumpling --copt -DSTM32L452xx
 build:defiant_dumpling --copt -DSTM32L452RCT6
