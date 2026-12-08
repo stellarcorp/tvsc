@@ -37,25 +37,13 @@ cc_toolchain(
     toolchain_identifier = "stm32l4xx-armv7e-mf-toolchain",
 )
 
-cc_toolchain_suite(
-    name = "gcc_toolchain",
-    tags = ["manual"],
-    toolchains = {
-        "armv7e-mf-stm32-l412": ":stm32l4xx-armv7e-mf_toolchain",
-        "armv7e-mf-stm32-l432": ":stm32l4xx-armv7e-mf_toolchain",
-        "armv7e-mf-stm32-l452": ":stm32l4xx-armv7e-mf_toolchain",
-    },
-)
-
 toolchain(
-    name = "stm32l4xx-armv7e-mf_none_toolchain",
+    name = "stm32l4",
     exec_compatible_with = [
         "@platforms//os:linux",
         "@platforms//cpu:x86_64",
     ],
     target_compatible_with = [
-        "@platforms//os:none",
-        "@platforms//cpu:armv7e-mf",
         "//platforms:stm32l4xx",
     ],
     toolchain = ":stm32l4xx-armv7e-mf_toolchain",
