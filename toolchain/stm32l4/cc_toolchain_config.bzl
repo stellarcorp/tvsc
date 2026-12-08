@@ -74,7 +74,7 @@ def _impl(ctx):
 
     shared_library_feature = feature(
         name = "supports_dynamic_linker",
-        enabled = True,
+        enabled = False,
     )
 
     default_compiler_flags = feature(
@@ -86,19 +86,50 @@ def _impl(ctx):
                 flag_groups = [
                     flag_group(
                         flags = [
-                            "-Wall",
-                            "-fstack-usage",
                             "-mcpu=cortex-m4",
-                            #"-ffunction-sections",
-                            #"-fdata-sections",
-                            "-fno-exceptions",
-                            "-fno-rtti",
-                            "-fno-use-cxa-atexit",
-                            "--specs=nano.specs",
                             "-mfpu=fpv4-sp-d16",
                             "-mfloat-abi=hard",
                             "-mthumb",
                             "-no-canonical-prefixes",
+                        ],
+                    ),
+                ],
+            ),
+            flag_set(
+                actions = [ACTION_NAMES.c_compile, ACTION_NAMES.cpp_compile],
+                flag_groups = [
+                    flag_group(
+                        flags = [
+                            "-Wall",
+                            "-fstack-usage",
+                            "-ffunction-sections",
+                            "-fdata-sections",
+                            "-ffreestanding",
+                        ],
+                    ),
+                ],
+            ),
+            # Currently, this flag_set is just a placeholder. It's flags are redundant with those
+            # in all_compile_actions, but allows us an easy way to remember how to set up flags for
+            # C language files only.
+            flag_set(
+                actions = [ACTION_NAMES.c_compile],
+                flag_groups = [
+                    flag_group(
+                        flags = [
+                            "-Wall",
+                        ],
+                    ),
+                ],
+            ),
+            flag_set(
+                actions = [ACTION_NAMES.cpp_compile],
+                flag_groups = [
+                    flag_group(
+                        flags = [
+                            "-fno-exceptions",
+                            "-fno-rtti",
+                            "-fno-use-cxa-atexit",
                         ],
                     ),
                 ],
@@ -112,7 +143,7 @@ def _impl(ctx):
         requires = [feature_set(features = ["opt"])],
         flag_sets = [
             flag_set(
-                actions = all_compile_actions,
+                actions = [ACTION_NAMES.c_compile, ACTION_NAMES.cpp_compile],
                 flag_groups = [
                     flag_group(
                         flags = [
@@ -130,7 +161,7 @@ def _impl(ctx):
         requires = [feature_set(features = ["fastbuild"])],
         flag_sets = [
             flag_set(
-                actions = all_compile_actions,
+                actions = [ACTION_NAMES.c_compile, ACTION_NAMES.cpp_compile],
                 flag_groups = [
                     flag_group(
                         flags = [
@@ -148,7 +179,7 @@ def _impl(ctx):
         requires = [feature_set(features = ["dbg"])],
         flag_sets = [
             flag_set(
-                actions = all_compile_actions,
+                actions = [ACTION_NAMES.c_compile, ACTION_NAMES.cpp_compile],
                 flag_groups = [
                     flag_group(
                         flags = [
@@ -166,13 +197,13 @@ def _impl(ctx):
         flag_sets = [
             flag_set(
                 actions = all_link_actions,
-                flag_groups = ([
+                flag_groups = [
                     flag_group(
                         flags = [
                             "-Wl,--verbose",
                         ],
                     ),
-                ]),
+                ],
             ),
         ],
     )
@@ -182,29 +213,24 @@ def _impl(ctx):
         enabled = True,
         flag_sets = [
             flag_set(
-                actions = all_link_actions,
-                flag_groups = ([
+                actions = [ACTION_NAMES.cpp_link_executable],
+                flag_groups = [
                     flag_group(
                         flags = [
                             # TODO(james): Add -Wl,-Map option to generate the link map for optimization and debugging.
                             "-mcpu=cortex-m4",
-                            "--specs=nosys.specs",
                             "-Wl,--gc-sections",
                             "-static",
-                            "-nodefaultlibs",
                             "--specs=nano.specs",
                             "-mfpu=fpv4-sp-d16",
                             "-mfloat-abi=hard",
                             "-mthumb",
                             "-Wl,--start-group",
-                            "-lc_nano",
-                            "-lm",
                             "-lstdc++",
-                            "-lsupc++",
                             "-Wl,--end-group",
                         ],
                     ),
-                ]),
+                ],
             ),
         ],
     )
