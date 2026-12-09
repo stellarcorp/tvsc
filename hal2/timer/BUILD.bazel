@@ -28,8 +28,8 @@ cc_library(
 cc_library(
     name = "stm32l4_timer",
     hdrs = [
-        "stm32l4_timer.h",
-        "stm32l4_timer_config.h",
+        "stm32l4_lptim_timer.h",
+        "stm32l4_lptim_timer_config.h",
     ],
     target_compatible_with = [
         "//platforms:stm32_core",

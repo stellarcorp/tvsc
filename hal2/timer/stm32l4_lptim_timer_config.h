@@ -2,7 +2,7 @@
 
 #include "hal2/devices/device.h"
 #include "hal2/rcc/oscillator.h"
-#include "hal2/timer/stm32l4_timer.h"
+#include "hal2/timer/stm32l4_lptim_timer.h"
 #include "hal2/timer/timer.h"
 #include "third_party/stm32/stm32.h"
 #include "third_party/stm32/stm32_hal.h"
