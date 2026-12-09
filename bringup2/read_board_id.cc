@@ -55,7 +55,7 @@ int main(int argc, char* argv[]) {
         clock.sleep(100ms);
       }
     } else {
-      for (int i = 0; i < 5; ++i) {
+      for (int i = 0; i < 3; ++i) {
         led.on();
         clock.sleep(50ms);
         led.off();
