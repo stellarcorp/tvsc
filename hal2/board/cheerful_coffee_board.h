@@ -33,10 +33,10 @@ struct DeviceDefinition;
  * Structure defining the RCC (Reset and Clock Configuration) of the MCU. This device manages the
  * core clock speeds and voltage regulator for the MCU.
  *
- * Note that this struct is also commented to describe how DeviceDefinitions should be set up. Many
- * of the comments below pertain to how to use a DeviceDefinition, rather than the definition of the
- * RCC device itself. See the LSI oscillator device definition just below the RCC for an example of
- * a more minimal device definition.
+ * Note that this struct is heavily commented to describe how DeviceDefinitions should be set up.
+ * Many of the comments below pertain to how to use a DeviceDefinition, rather than the definition
+ * of the RCC device itself. See the LSI oscillator device definition just below the RCC for an
+ * example of a more minimal device definition.
  *
  * A device definition describes a single device -- peripheral, bus, or some other facility -- on a
  * board or on the MCU. These device definitions are brought together into a Board type that acts as
@@ -48,23 +48,24 @@ template <>
 struct DeviceDefinition<devices::Facility::RCC_FACILITY, 0> final {
   // All device definitions provide a name that is a C-string literal. The name should be consistent
   // with the name given in the datasheet. For STM32 parts, this usually means that the name is
-  // one-based, even if all other indexiing in our codebase is zero-based. Making the names
+  // one-based, even if all other indexing in our codebase is zero-based. Making the names
   // consistent with the datasheet sometimes helps and sometimes means understanding another set of
   // conventions.
   static constexpr const char* name() noexcept { return "rcc"; }
 
   // All device definitions also provide the ID of the device they define. The device id is just the
-  // tuple of the facility and an index. Ideally, the indices within a facility are monotonically
-  // increasing and start at zero, though there is no technical reason for this limitation.
+  // tuple of the facility and an index. Currently, the indices within a facility are monotonically
+  // increasing and start at zero, though there is no technical reason for this approach.
   static constexpr devices::DeviceId id() noexcept { return {devices::Facility::RCC_FACILITY, 0}; }
 
   // Device definitions can provide a configuration type. These configuration types can be used to
   // configure the device when building the system. In the case of RCC, the configuration includes a
-  // clock speed. This allows the clock speed of the MCU to be configured at compile-time.
+  // clock speed. This allows the clock speed of the MCU to be configured at compile-time, though
+  // the actual clock speed (oscillator, PLL, etc.) will be set at runtime.
   using configuration = rcc::RccConfiguration;
 
   // Device definitions should provide this method to validate their configuration. Here, the
-  // configuration is constrained with enums so that it can't be invalid.
+  // configuration is constrained with enums so it can't be invalid.
   static constexpr bool is_valid(const configuration&) noexcept { return true; }
 
   // How to access the instance of this device. The DeviceRegistry instance will inherit from all of
