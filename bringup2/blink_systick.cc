@@ -1,5 +1,4 @@
 #include <chrono>
-#include <cstdint>
 
 #include "base/initializer.h"
 #include "hal2/board/board.h"
