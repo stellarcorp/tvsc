@@ -17,7 +17,7 @@
 #include "hal2/random/stm32_rng_config.h"
 #include "hal2/rcc/stm32l4_rcc_config.h"
 #include "hal2/systick/stm32l4_systick_config.h"
-#include "hal2/timer/stm32l4_timer_config.h"
+#include "hal2/timer/stm32l4_lptim_timer_config.h"
 #include "hal2/watchdog/stm32l4_watchdog_config.h"
 #include "third_party/stm32/stm32.h"
 #include "third_party/stm32/stm32_hal.h"
