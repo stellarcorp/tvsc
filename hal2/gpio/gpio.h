@@ -219,4 +219,16 @@ class Pin final : public devices::Driver<PinDevice, Pin> {
   [[nodiscard]] PinRef ref() const noexcept { return device_->ref(); }
 };
 
+template <PinRef PIN>
+static constexpr devices::DeviceId gpio_bank_id() noexcept {
+  return {devices::Facility::GPIO_FACILITY, PIN.port};
+}
+
+template <PinRef PIN, typename DeviceRegistry>
+PinDevice get_pin_device(DeviceRegistry& device_registry) noexcept {
+  static constexpr auto gpio_bank_device_id{gpio_bank_id<PIN>()};
+  auto& gpio_device{device_registry.template get_device<gpio_bank_device_id>()};
+  return PinDevice{gpio_device, PIN};
+}
+
 }  // namespace tvsc::hal2::gpio
