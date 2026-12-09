@@ -29,8 +29,4 @@ void BoardIdentificationDevice::disable() noexcept {
   power_pin_.invalidate();
 }
 
-void BoardIdentificationDevice::start() noexcept {}
-[[nodiscard]] bool BoardIdentificationDevice::is_running() noexcept { return false; }
-void BoardIdentificationDevice::stop() noexcept {}
-
 }  // namespace tvsc::hal2::board_identification

@@ -24,20 +24,11 @@ class BoardIdentificationDevice final
   void enable() noexcept override;
   void disable() noexcept override;
 
-  void start() noexcept;
-  [[nodiscard]] bool is_running() noexcept;
-  void stop() noexcept;
-
-  [[nodiscard]] BoardId read_board_id(clock::Clock&) noexcept {
+  [[nodiscard]] BoardId read_board_id() noexcept {
     power_pin_.on();
-
-    BoardId result{cast_to_underlying_type(CanonicalBoardIds::UNKNOWN)};
     const uint16_t measured_value{adc_.measure_value(sense_pin_.ref())};
-
     power_pin_.off();
-
-    result = determine_board_id(measured_value);
-    return result;
+    return determine_board_id(measured_value);
   }
 
   friend class BoardIdentificationDriver;
@@ -60,13 +51,7 @@ class BoardIdentificationDriver final
   friend devices::Device<BoardIdentificationDevice, BoardIdentificationDriver>;
 
  public:
-  void start() noexcept { device_->start(); }
-  [[nodiscard]] bool is_running() noexcept { return device_->is_running(); }
-  void stop() noexcept { device_->stop(); }
-
-  [[nodiscard]] BoardId read_board_id(clock::Clock& clock) noexcept {
-    return device_->read_board_id(clock);
-  }
+  [[nodiscard]] BoardId read_board_id() noexcept { return device_->read_board_id(); }
 };
 
 }  // namespace tvsc::hal2::board_identification

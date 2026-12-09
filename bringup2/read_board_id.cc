@@ -45,7 +45,7 @@ int main(int argc, char* argv[]) {
 
     {
       auto board_identifier{device_registry.board_id().access()};
-      board_id = board_identifier.read_board_id(clock);
+      board_id = board_identifier.read_board_id();
     }
     if (board_id == cast_to_underlying_type(CanonicalBoardIds::UNKNOWN)) {
       for (int i = 0; i < 10; ++i) {
