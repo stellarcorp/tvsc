@@ -135,6 +135,16 @@ class DeviceRegistryBuilder<Board, TypeAccumulator<ConfiguredDevices...>> final 
     return DeviceRegistryBuilder<Board, NextAccumulator>{};
   }
 
+  /**
+   * Helper method to allow the addition of devices directly by DeviceId, rather the Facility and
+   * index components.
+   */
+  template <DeviceId DEVICE_ID, typename Board::template devices<
+                                    DEVICE_ID.facility, DEVICE_ID.index>::configuration CONFIG = {}>
+  [[nodiscard]] consteval auto add() noexcept {
+    return add<DEVICE_ID.facility, DEVICE_ID.index>();
+  }
+
   template <size_t NUM_ISRS = 127>
   [[nodiscard]] consteval auto create_vector_table() const noexcept {
     VectorTable<NUM_ISRS> vector_table{};
