@@ -7,7 +7,7 @@
 namespace tvsc::hal2::clock {
 
 struct HalClockConfiguration final {
-  clock::SleepStrategy sleep_strategy{clock::SleepStrategy::SLEEP};
+  SleepStrategy sleep_strategy{SleepStrategy::SLEEP};
 };
 
 template <typename DeviceRegistry, typename Board, size_t INDEX, HalClockConfiguration CONFIG>
