@@ -15,6 +15,7 @@
 #include "hal2/gpio/stm32_gpio_config.h"
 #include "hal2/led/led_config.h"
 #include "hal2/random/stm32_rng_config.h"
+#include "hal2/rcc/stm32l4_rcc.h"
 #include "hal2/rcc/stm32l4_rcc_config.h"
 #include "hal2/systick/stm32l4_systick_config.h"
 #include "hal2/timer/stm32l4_lptim_timer_config.h"
@@ -62,7 +63,7 @@ struct DeviceDefinition<devices::Facility::RCC_FACILITY, 0> final {
   // configure the device when building the system. In the case of RCC, the configuration includes a
   // clock speed. This allows the clock speed of the MCU to be configured at compile-time, though
   // the actual clock speed (oscillator, PLL, etc.) will be set at runtime.
-  using configuration = rcc::RccConfiguration;
+  using configuration = rcc::Stm32L4ClockConfiguration;
 
   // Device definitions should provide this method to validate their configuration. Note that the
   // configuration can be validated here, or its validation may be offloaded to another function.
@@ -70,7 +71,7 @@ struct DeviceDefinition<devices::Facility::RCC_FACILITY, 0> final {
   // of running in a constexpr context.
   template <configuration CONFIG>
   static constexpr bool is_valid() noexcept {
-    return true;
+    return rcc::validate_clock_configuration(CONFIG);
   }
 
   // How to access the instance of this device. The DeviceRegistry instance will inherit from all of

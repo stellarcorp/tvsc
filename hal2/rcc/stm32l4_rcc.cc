@@ -7,7 +7,7 @@
 
 namespace tvsc::hal2::rcc {
 
-void Stm32L4Rcc::set_clock_to_max_speed() {
+void Stm32L4Rcc::set_core_clock_to_max_speed() noexcept {
   // The current implementation puts SYSCLK signal as well as device buses at 80 MHz. This speed
   // requires four flash wait states per operation.
 
@@ -45,17 +45,15 @@ void Stm32L4Rcc::set_clock_to_max_speed() {
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
 
-  // Note that we also designate the flash latency here as having a one cycle wait state.
+  // Note that we also designate the flash latency here as having a four cycle wait state.
   HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_4);
 
   __HAL_RCC_WAKEUPSTOP_CLK_CONFIG(RCC_STOP_WAKEUPCLOCK_HSI);
 
   __HAL_RCC_MSI_DISABLE();
-
-  clock_speed_ = ClockSpeed::MAX_SPEED;
 }
 
-void Stm32L4Rcc::set_clock_to_energy_efficient_speed() {
+void Stm32L4Rcc::set_core_clock_to_energy_efficient_speed() noexcept {
   // The current implementation puts SYSCLK signal as well as device buses at 16 MHz. This speed
   // is the maximum speed allowed when undervolting the system. This speed requires zero flash wait
   // state per operation.
@@ -83,7 +81,7 @@ void Stm32L4Rcc::set_clock_to_energy_efficient_speed() {
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
 
-  // Note that we also designate the flash latency here as having a one cycle wait state.
+  // Note that we also designate the flash latency here as having zero wait states.
   HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_0);
 
   // Configure the main internal regulator output voltage to undervolt the CPU to save power.
@@ -92,11 +90,9 @@ void Stm32L4Rcc::set_clock_to_energy_efficient_speed() {
   __HAL_RCC_WAKEUPSTOP_CLK_CONFIG(RCC_STOP_WAKEUPCLOCK_HSI);
 
   __HAL_RCC_MSI_DISABLE();
-
-  clock_speed_ = ClockSpeed::ENERGY_EFFICIENT_SPEED;
 }
 
-void Stm32L4Rcc::set_clock_to_min_speed() {
+void Stm32L4Rcc::set_core_clock_to_min_speed() noexcept {
   __HAL_RCC_MSI_ENABLE();
   while (__HAL_RCC_GET_FLAG(RCC_FLAG_MSIRDY) == 0) {
     // Busy loop until the oscillator is available.
@@ -132,34 +128,22 @@ void Stm32L4Rcc::set_clock_to_min_speed() {
   __HAL_RCC_WAKEUPSTOP_CLK_CONFIG(RCC_STOP_WAKEUPCLOCK_MSI);
 
   __HAL_RCC_HSI_DISABLE();
-
-  clock_speed_ = ClockSpeed::MIN_SPEED;
 }
 
-void Stm32L4Rcc::restore_clock_speed() {
-  if (clock_speed_ == ClockSpeed::MIN_SPEED) {
-    set_clock_to_min_speed();
-  } else if (clock_speed_ == ClockSpeed::ENERGY_EFFICIENT_SPEED) {
-    set_clock_to_energy_efficient_speed();
-  } else if (clock_speed_ == ClockSpeed::MAX_SPEED) {
-    set_clock_to_max_speed();
-  }
-}
-
-void Stm32L4Rcc::enter_sleep_mode() {
+void Stm32L4Rcc::enter_sleep_mode() noexcept {
   // Sleep by Waiting For Interrupt.
   __WFI();
-  // Restore the clock speed back to its previous value on wake.
-  restore_clock_speed();
 }
-void Stm32L4Rcc::enter_stop_mode() {
+void Stm32L4Rcc::enter_stop_mode() noexcept {
   // Put core in stop mode and then Wait For Interrupt.
   HAL_PWREx_EnterSTOP1Mode(PWR_STOPENTRY_WFI);
-  // Restore the clock speed back to its previous value on wake.
-  restore_clock_speed();
 }
 
-void Stm32L4Hsi48Oscillator::enable() {
+void Stm32L4Rcc::sync_registers() noexcept { set_core_clock_to_energy_efficient_speed(); }
+
+uint32_t Stm32L4Rcc::clock_speed(ClockDomain) const noexcept { return 0; }
+
+void Stm32L4Hsi48Oscillator::enable() noexcept {
   /**
    * Turn up the main internal regulator output voltage to 1.2V. This allows clock speeds up to
    * 80MHz, but it uses more power.
@@ -178,7 +162,7 @@ void Stm32L4Hsi48Oscillator::enable() {
   HAL_RCC_OscConfig(&RCC_OscInitStruct);
 }
 
-void Stm32L4Hsi48Oscillator::disable() {
+void Stm32L4Hsi48Oscillator::disable() noexcept {
   /**
    * Turn off the HSI 48 oscillator.
    */
@@ -205,7 +189,7 @@ void Stm32L4Hsi48Oscillator::connect(devices::Facility facility, size_t index) n
   }
 }
 
-void Stm32L4LsiOscillator::enable() {
+void Stm32L4LsiOscillator::enable() noexcept {
   /**
    * Turn on the LSI oscillator.
    */
@@ -216,7 +200,7 @@ void Stm32L4LsiOscillator::enable() {
   HAL_RCC_OscConfig(&RCC_OscInitStruct);
 }
 
-void Stm32L4LsiOscillator::disable() {
+void Stm32L4LsiOscillator::disable() noexcept {
   /**
    * Turn off the LSI oscillator.
    */

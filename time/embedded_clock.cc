@@ -39,7 +39,7 @@ void EmbeddedClock::sleep_us(tvsc::hal::TimeType microseconds) noexcept {
     // In stop mode, the SysTick is not running, so we manually update the tick counter with the
     // amount of time we spent in stop mode.
     sys_tick_->increment_micros(microseconds);
-    rcc_->restore_clock_speed();
+    rcc_->restore_core_clock_speed();
   }
 }
 

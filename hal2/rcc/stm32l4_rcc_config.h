@@ -4,10 +4,10 @@
 
 namespace tvsc::hal2::rcc {
 
-template <RccConfiguration CONFIG>
+template <Stm32L4ClockConfiguration CONFIG>
 class Stm32L4RccAccessor {
  private:
-  Stm32L4Rcc rcc_{CONFIG.default_speed};
+  Stm32L4Rcc rcc_{CONFIG};
 
  public:
   [[nodiscard]] Rcc& get() noexcept { return rcc_; }

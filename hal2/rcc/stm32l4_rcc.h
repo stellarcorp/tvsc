@@ -3,9 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "hal2/devices/device.h"
 #include "hal2/rcc/oscillator.h"
 #include "hal2/rcc/rcc.h"
-#include "hal2/devices/device.h"
 
 extern "C" {
 
@@ -38,18 +38,16 @@ extern uint32_t SystemCoreClock;
 
 namespace tvsc::hal2::rcc {
 
-enum class ClockSpeed {
-  UNCONFIGURED,
-  MIN_SPEED,
-  MAX_SPEED,
-  // The energy efficient speed attempts to minimize the total energy required to execute a
-  // CPU-intensive task.
-  ENERGY_EFFICIENT_SPEED,
+struct Stm32L4ClockConfiguration final {
+  bool valid{true};
 };
+constexpr bool validate_clock_configuration(const Stm32L4ClockConfiguration& config) noexcept {
+  return config.valid;
+}
 
-struct RccConfiguration final {
-  ClockSpeed default_speed{ClockSpeed::ENERGY_EFFICIENT_SPEED};
-};
+static constexpr Stm32L4ClockConfiguration MAX_SPEED_CONFIGURATION{};
+static constexpr Stm32L4ClockConfiguration MIN_SPEED_CONFIGURATION{};
+static constexpr Stm32L4ClockConfiguration ENERGY_EFFICIENT_CONFIGURATION{};
 
 /**
  * Class to manage the reset and clock circuitry (RCC) on the Nucleo L452RE board and other boards
@@ -57,26 +55,31 @@ struct RccConfiguration final {
  */
 class Stm32L4Rcc final : public Rcc {
  private:
-  ClockSpeed clock_speed_{};
+  Stm32L4ClockConfiguration clock_configuration_;
+
+  void sync_registers() noexcept;
 
  public:
-  Stm32L4Rcc() noexcept { set_clock_to_energy_efficient_speed(); }
-
-  explicit Stm32L4Rcc(const ClockSpeed& default_speed) noexcept : clock_speed_(default_speed) {
-    restore_clock_speed();
+  explicit Stm32L4Rcc(const Stm32L4ClockConfiguration& clock_configuration) noexcept
+      : clock_configuration_(clock_configuration) {
+    sync_registers();
+  }
+  Stm32L4Rcc() noexcept /*: Stm32L4Rcc(ENERGY_EFFICIENT_CONFIGURATION)*/ {
+    set_core_clock_to_energy_efficient_speed();
   }
 
-  void set_clock_to_max_speed() noexcept override;
-  void set_clock_to_min_speed() noexcept override;
-  void set_clock_to_energy_efficient_speed() noexcept override;
-  void restore_clock_speed() noexcept override;
+  void set_core_clock_to_max_speed() noexcept override;
+  void set_core_clock_to_min_speed() noexcept override;
+  void set_core_clock_to_energy_efficient_speed() noexcept override;
 
   /**
    * Before entering sleep or stop mode, be sure to configure appropriate interrupts. Otherwise, you
-   * may need to halt the processor via a debugging tool to regain control.
+   * may need to halt the processor via a debugging tool or perform a reset to regain control.
    */
   void enter_sleep_mode() noexcept override;
   void enter_stop_mode() noexcept override;
+
+  uint32_t clock_speed(ClockDomain domain) const noexcept override;
 };
 
 class Stm32L4LsiOscillator final : public Oscillator {
