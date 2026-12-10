@@ -64,9 +64,14 @@ struct DeviceDefinition<devices::Facility::RCC_FACILITY, 0> final {
   // the actual clock speed (oscillator, PLL, etc.) will be set at runtime.
   using configuration = rcc::RccConfiguration;
 
-  // Device definitions should provide this method to validate their configuration. Here, the
-  // configuration is constrained with enums so it can't be invalid.
-  static constexpr bool is_valid(const configuration&) noexcept { return true; }
+  // Device definitions should provide this method to validate their configuration. Note that the
+  // configuration can be validated here, or its validation may be offloaded to another function.
+  // The constraint is that the validation occurs at compile-time, so the validation must be capable
+  // of running in a constexpr context.
+  template <configuration CONFIG>
+  static constexpr bool is_valid() noexcept {
+    return true;
+  }
 
   // How to access the instance of this device. The DeviceRegistry instance will inherit from all of
   // these accessors so as to provide a runtime mechanism for accessing each device. The
@@ -144,7 +149,10 @@ struct DeviceDefinition<devices::Facility::SYSTICK_FACILITY, 0> final {
   struct Configuration final {};
   using configuration = Configuration;
 
-  static constexpr bool is_valid(const Configuration& config) noexcept { return true; }
+  template <configuration CONFIG>
+  static constexpr bool is_valid() noexcept {
+    return true;
+  }
 
   static constexpr auto dependencies(const Configuration& config) noexcept {
     return std::array{devices::DeviceId{devices::Facility::RCC_FACILITY, 0}};
@@ -288,8 +296,10 @@ struct DeviceDefinition<devices::Facility::WATCHDOG_FACILITY, 0> final {
     uint32_t reset_interval_ms{2'000};
   };
   using configuration = Configuration;
-
-  static constexpr bool is_valid(const Configuration& config) noexcept { return true; }
+  template <configuration CONFIG>
+  static constexpr bool is_valid() noexcept {
+    return CONFIG.reset_interval_ms >= 10 and CONFIG.reset_interval_ms <= 32'000;
+  }
 
   static constexpr auto dependencies(const Configuration& config) noexcept {
     return std::array{
@@ -342,7 +352,10 @@ struct DeviceDefinition<devices::Facility::CLOCK_FACILITY, 0> final {
 
   using configuration = clock::HalClockConfiguration;
 
-  static constexpr bool is_valid(const configuration&) noexcept { return true; }
+  template <configuration CONFIG>
+  static constexpr bool is_valid() noexcept {
+    return true;
+  }
 
   static constexpr auto dependencies(const configuration&) noexcept {
     return std::array{

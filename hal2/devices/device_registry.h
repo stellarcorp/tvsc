@@ -4,6 +4,7 @@
 #include <array>
 #include <concepts>
 #include <ranges>
+#include <type_traits>
 
 #include "hal2/devices/device.h"
 #include "hal2/devices/device_definitions.h"
@@ -73,7 +74,7 @@ class DeviceRegistry final
     : public ConfiguredDevices::template accessor<DeviceRegistry<Board, ConfiguredDevices...>,
                                                   Board>... {
  private:
-  template <typename, typename>
+  template <typename, typename, bool>
   friend class DeviceRegistryBuilder;
 
   constexpr DeviceRegistry() noexcept = default;
@@ -96,11 +97,11 @@ class DeviceRegistry final
 
 // TODO(james): Extract Board as a concept and rephrase the first type parameter below to
 // "Board Board".
-template <typename Board, typename Accumulator = TypeAccumulator<>>
+template <typename Board, typename Accumulator = TypeAccumulator<>, bool IsValid = true>
 class DeviceRegistryBuilder;
 
-template <typename Board, typename... ConfiguredDevices>
-class DeviceRegistryBuilder<Board, TypeAccumulator<ConfiguredDevices...>> final {
+template <typename Board, bool IsValid, typename... ConfiguredDevices>
+class DeviceRegistryBuilder<Board, TypeAccumulator<ConfiguredDevices...>, IsValid> final {
  public:
   constexpr DeviceRegistryBuilder() noexcept = default;
 
@@ -110,7 +111,6 @@ class DeviceRegistryBuilder<Board, TypeAccumulator<ConfiguredDevices...>> final 
     using TargetDefinition = typename Board::template devices<FACILITY, INDEX>;
 
     static_assert(ValidDeviceDefinition<TargetDefinition, Board>, "Invalid device definition");
-    static_assert(TargetDefinition::is_valid(CONFIG), "Invalid device configuration parameters.");
     static_assert(
         (!std::is_same_v<typename ConfiguredDevices::definition, TargetDefinition> && ...),
         "This device definition has already been added to the system. Each device definition "
@@ -132,7 +132,8 @@ class DeviceRegistryBuilder<Board, TypeAccumulator<ConfiguredDevices...>> final 
     using NextAccumulator =
         typename AccumulatorWithDependencies::template AppendUnique<TargetConfigured>;
 
-    return DeviceRegistryBuilder<Board, NextAccumulator>{};
+    return DeviceRegistryBuilder<Board, NextAccumulator,
+                                 IsValid and TargetDefinition::template is_valid<CONFIG>()>{};
   }
 
   /**
@@ -152,7 +153,10 @@ class DeviceRegistryBuilder<Board, TypeAccumulator<ConfiguredDevices...>> final 
     return vector_table;
   }
 
+  [[nodiscard]] static constexpr bool is_valid() noexcept { return IsValid; }
+
   constexpr auto registry() const noexcept {
+    static_assert(is_valid(), "Invalid device configuration parameters.");
     using ConcreteDeviceRegistry =
         TypeAccumulator<ConfiguredDevices...>::template InstantiateWithPrefix<DeviceRegistry,
                                                                               Board>;

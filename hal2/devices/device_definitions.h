@@ -37,7 +37,10 @@ struct UnconfigurableDevice {
   struct Unconfigurable final {};
   using configuration = Unconfigurable;
 
-  static constexpr bool is_valid(const configuration&) noexcept { return true; }
+  template <configuration CONFIG>
+  static constexpr bool is_valid() noexcept {
+    return true;
+  }
 
   static constexpr auto dependencies(const configuration&) noexcept {
     // Almost every device requires baseline RCC functionality. The most important exception is
@@ -59,7 +62,7 @@ concept ValidDeviceDefinition =
       { T::id() } noexcept -> std::same_as<DeviceId>;
     } and
     requires(typename T::configuration config) {
-      { T::is_valid(config) } noexcept -> std::same_as<bool>;
+      { T::template is_valid<{}>() } noexcept -> std::same_as<bool>;
       { T::dependencies(config) } noexcept -> std::ranges::range;
       requires std::is_same_v<std::ranges::range_value_t<decltype(T::dependencies(config))>,
                               DeviceId>;

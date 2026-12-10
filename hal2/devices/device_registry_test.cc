@@ -37,19 +37,32 @@ struct SystickAccessor {
   int get() { return systick(); }
 };
 
-template <typename DeviceRegistry, size_t INDEX>
+struct I2cConfiguration final {
+  int sda_pin{-1};
+  int sck_pin{-1};
+  constexpr auto operator<=>(const I2cConfiguration&) const = default;
+};
+static constexpr I2cConfiguration INVALID_CONFIGURATION{.sda_pin{127}, .sck_pin{127}};
+
+template <typename DeviceRegistry, size_t INDEX, I2cConfiguration CONFIG>
 struct I2cAccessor;
 
-template <typename DeviceRegistry>
-struct I2cAccessor<DeviceRegistry, 0> {
+template <typename DeviceRegistry, I2cConfiguration CONFIG>
+struct I2cAccessor<DeviceRegistry, 0, CONFIG> {
   constexpr int i2c0() const noexcept { return 300; }
   constexpr int get() const noexcept { return i2c0(); }
+
+  [[nodiscard]] constexpr int sda_pin() const noexcept { return CONFIG.sda_pin; }
+  [[nodiscard]] constexpr int sck_pin() const noexcept { return CONFIG.sck_pin; }
 };
 
-template <typename DeviceRegistry>
-struct I2cAccessor<DeviceRegistry, 1> {
+template <typename DeviceRegistry, I2cConfiguration CONFIG>
+struct I2cAccessor<DeviceRegistry, 1, CONFIG> {
   constexpr int i2c1() const noexcept { return 400; }
   constexpr int get() const noexcept { return i2c1(); }
+
+  [[nodiscard]] constexpr int sda_pin() const noexcept { return CONFIG.sda_pin; }
+  [[nodiscard]] constexpr int sck_pin() const noexcept { return CONFIG.sck_pin; }
 };
 
 template <typename DeviceRegistry>
@@ -105,9 +118,6 @@ struct DeviceDefinition<Facility::SYSTICK_FACILITY, 0> : public UnconfigurableDe
 };
 
 template <size_t INDEX>
-struct I2cConfiguration;
-
-template <size_t INDEX>
 struct DeviceDefinition<Facility::I2C_FACILITY, INDEX> {
   static constexpr DeviceId id() noexcept { return {Facility::I2C_FACILITY, INDEX}; }
   [[nodiscard]] static constexpr const char* name() noexcept {
@@ -118,16 +128,16 @@ struct DeviceDefinition<Facility::I2C_FACILITY, INDEX> {
     }
   }
 
-  struct Configuration final {
-    int sda_pin{-1};
-    int sck_pin{-1};
-  };
-  using configuration = Configuration;
+  using configuration = I2cConfiguration;
 
   template <typename DeviceRegistry, typename Board, configuration CONFIG>
-  using accessor = I2cAccessor<DeviceRegistry, INDEX>;
+  using accessor = I2cAccessor<DeviceRegistry, INDEX, CONFIG>;
 
-  static constexpr bool is_valid(const configuration&) noexcept { return true; }
+  template <configuration CONFIG>
+  static constexpr bool is_valid() noexcept {
+    return CONFIG != INVALID_CONFIGURATION;
+  }
+
   static constexpr auto dependencies(const configuration&) noexcept {
     return std::array{DeviceId{Facility::SYSTICK_FACILITY, 0}, DeviceId{Facility::RCC_FACILITY, 0}};
   }
@@ -227,6 +237,28 @@ TEST(DeviceRegistryBuilderTest, CanCreateDeviceRegistryAtCompileTime) {
   static constexpr auto device_registry{device_registry_builder.registry()};
   static_assert(device_registry.initialized_at_compile_time);
   EXPECT_TRUE(device_registry.initialized_at_compile_time);
+}
+
+TEST(DeviceRegistryBuilderTest, CanConfigureDevicesAtCompileTime) {
+  constexpr auto device_registry_builder{
+      DeviceRegistryBuilder<Board>{}
+          .add<Facility::I2C_FACILITY, 0, {.sda_pin = 3, .sck_pin = 5}>()};
+
+  static constexpr auto device_registry{device_registry_builder.registry()};
+  EXPECT_EQ(device_registry.sda_pin(), 3);
+  EXPECT_EQ(device_registry.sck_pin(), 5);
+}
+
+TEST(DeviceRegistryBuilderTest, DeviceConfigurationValidatedAtCompileTime) {
+  constexpr auto device_registry_builder{DeviceRegistryBuilder<Board>{}
+                                             .add<Facility::I2C_FACILITY, 0,
+                                                  {.sda_pin = INVALID_CONFIGURATION.sda_pin,
+                                                   .sck_pin = INVALID_CONFIGURATION.sck_pin}>()};
+
+  EXPECT_FALSE(device_registry_builder.is_valid());
+  // Next line should not compile. The configuration is invalid so the registry() method should
+  // refuse to generate the DeviceRegistry.
+  // static constexpr auto device_registry{device_registry_builder.registry()};
 }
 
 TEST(DeviceRegistryBuilderTest, CanAddDependenciesAtCompileTime) {
