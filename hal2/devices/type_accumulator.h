@@ -69,7 +69,7 @@ struct TypeAccumulator final {
   static constexpr bool has_match{(Predicate<Types>::value or ...)};
 
   /**
-   * Apply a function to every type in Types, returning the result as a tuple.
+   * Apply a function to every type in Types, returning the result as a tuple of values.
    */
   template <typename Fn>
   static constexpr auto for_each(Fn&& fn) {
@@ -172,7 +172,7 @@ struct TypeAccumulator final {
  * Map a container of values into a TypeAccumulator using the FunctionType.
  */
 template <template <auto> class FunctionType, auto container>
-using Map =
+using MapToTypes =
     typename decltype([]<std::size_t... indices>(std::index_sequence<indices...>) consteval {
       return std::type_identity<
           TypeAccumulator<typename FunctionType<std::get<indices>(container)>::type...>>{};

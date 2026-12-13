@@ -232,8 +232,8 @@ TEST(TypeAccumulatorTest, NamespaceMapBuildsTypeAccumulatorFromContainer) {
   constexpr std::array<int, 0> EMPTY_VALUES{};
   constexpr std::array<int, 3> VALUES{1, 2, 3};
 
-  using EmptyResult = Map<IntConstantTag, EMPTY_VALUES>;
-  using Result = Map<IntConstantTag, VALUES>;
+  using EmptyResult = MapToTypes<IntConstantTag, EMPTY_VALUES>;
+  using Result = MapToTypes<IntConstantTag, VALUES>;
 
   static_assert(std::is_same_v<EmptyResult, TypeAccumulator<>>);
   static_assert(std::is_same_v<Result, TypeAccumulator<std::integral_constant<int, 1>,  //
@@ -249,7 +249,7 @@ TEST(TypeAccumulatorTest, AppendIfEvaluatesCandidateTypeRatherThanExistingElemen
 
 TEST(TypeAccumulatorTest, NamespaceMapSupportsTupleContainer) {
   static constexpr std::array<int, 2> PAIR{42, 1};
-  using Mapped = Map<IntConstantTag, PAIR>;
+  using Mapped = MapToTypes<IntConstantTag, PAIR>;
 
   static_assert(std::is_same_v<Mapped, TypeAccumulator<std::integral_constant<int, 42>,
                                                        std::integral_constant<int, 1>>>);
