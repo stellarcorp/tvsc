@@ -1,0 +1,77 @@
+#pragma once
+
+#include <tuple>
+#include <type_traits>
+
+namespace tvsc::hal2::devices {
+
+namespace internal {
+
+template <template <typename> class Predicate, typename... Ts>
+struct MatchImpl;
+
+template <template <typename> class Predicate, typename First, typename... Rest>
+struct MatchImpl<Predicate, First, Rest...> {
+  using type = std::conditional_t<Predicate<First>::value, First,
+                                  typename MatchImpl<Predicate, Rest...>::type>;
+};
+
+template <template <typename> class Predicate>
+struct MatchImpl<Predicate> {
+  // No type matching Predicate.
+};
+
+template <template <typename> class Predicate, typename... Ts>
+struct HasMatchImpl;
+
+template <template <typename> class Predicate, typename First, typename... Rest>
+struct HasMatchImpl<Predicate, First, Rest...> {
+  static constexpr bool value{Predicate<First>::value or HasMatchImpl<Predicate, Rest...>::value};
+};
+template <template <typename> class Predicate>
+struct HasMatchImpl<Predicate> {
+  static constexpr bool value{false};
+};
+
+}  // namespace internal
+
+template <typename... Types>
+struct TypeAccumulator final {
+  template <typename Type>
+  static constexpr bool contains{(std::is_same_v<Type, Types> or ...)};
+
+  template <typename Type>
+  using Append = TypeAccumulator<Types..., Type>;
+
+  template <typename... OtherTypes>
+  using Concat = TypeAccumulator<Types..., OtherTypes...>;
+
+  template <typename Type>
+  using AppendUnique = std::conditional_t<contains<Type>,                  //
+                                          TypeAccumulator<Types...>,       //
+                                          TypeAccumulator<Types..., Type>  //
+                                          >;
+
+  // Helper types to instantiate a target class template based on the accumulated types.
+  template <template <typename...> class Target>
+  using Instantiate = Target<Types...>;
+
+  template <template <typename...> class Target, typename... Prefix>
+  using InstantiateWithPrefix = Target<Prefix..., Types...>;
+
+  /**
+   * The first Type in Types... that matches the given Predicate.
+   */
+  template <template <typename> class Predicate>
+  using Match = typename internal::MatchImpl<Predicate, Types...>::type;
+
+  template <template <typename> class Predicate>
+  static constexpr bool has_match{internal::HasMatchImpl<Predicate, Types...>::value};
+
+  template <typename Fn>
+  static constexpr auto for_each(Fn&& fn) {
+    return std::tuple { fn.template operator()<Types>()... };
+  }
+};
+
+}  // namespace tvsc::hal2::devices
