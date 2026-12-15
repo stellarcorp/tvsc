@@ -66,10 +66,11 @@ enum class Facility {
   ADC_FACILITY,
   DAC_FACILITY,
 
-  // Buses
+  // Buses / common peripheral communication types.
   I2C_FACILITY,
   SPI_FACILITY,
   CAN_BUS_FACILITY,
+  USART_FACILITY,
 
   // Board-level devices.
   LED_FACILITY,
