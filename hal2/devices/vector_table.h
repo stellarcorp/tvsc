@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <limits>
 #include <stdexcept>
 
@@ -63,6 +64,15 @@ class VectorTable final {
     }
   }
 
+  constexpr void register_handler(int index, Isr isr) noexcept {
+    // Guard against collisions.
+    if (isrs[index] == &DefaultInterruptHandler) {
+      isrs[index] = isr;
+    } else [[unlikely]] {
+      except<std::logic_error>("Collision in interrupt vector table configuration.");
+    }
+  }
+
   /**
    * Add an ISR at the index as provided by ARM and manufactorers using ARM cores. These indices
    * start at -14 for the NonMaskableInt_IRQn and set up most projects for off-by-one bugs on the
@@ -70,13 +80,20 @@ class VectorTable final {
    */
   constexpr void add_arm_isr(int index, Isr isr) noexcept {
     size_t actual_index{validate_index(index)};
+    register_handler(actual_index, isr);
+  }
 
-    // Guard against collisions.
-    if (isrs[actual_index] == &DefaultInterruptHandler) {
-      isrs[actual_index] = isr;
-    } else [[unlikely]] {
-      except<std::logic_error>("Collision in interrupt vector table configuration.");
+  [[nodiscard]] constexpr size_t size() const noexcept { return NUM_ISRS; }
+
+  [[nodiscard]] constexpr size_t count_non_default_isrs() const noexcept {
+    size_t result{};
+    // The Reset_Handler is at position zero. In that position, it is the default ISR.
+    for (size_t i = 1; i < NUM_ISRS; ++i) {
+      if (isrs[i] != &DefaultInterruptHandler) {
+        ++result;
+      }
     }
+    return result;
   }
 
   /**
