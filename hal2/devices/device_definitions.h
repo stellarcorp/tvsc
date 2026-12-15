@@ -54,28 +54,26 @@ struct UnconfigurableDevice {
   }
 };
 
-template <typename T, typename Board>
+template <typename Definition, typename Board>
 concept ValidDeviceDefinition =
-    requires {
-      typename T::configuration;
-      { T::name() } noexcept -> std::same_as<const char*>;
-      { T::id() } noexcept -> std::same_as<DeviceId>;
-    } and
-    requires(typename T::configuration config) {
-      { T::template is_valid<{}>() } noexcept -> std::same_as<bool>;
-      { T::dependencies(config) } noexcept -> std::ranges::range;
-      requires std::is_same_v<std::ranges::range_value_t<decltype(T::dependencies(config))>,
-                              DeviceId>;
-    } and
-    requires(VectorTable<16>& table, typename T::configuration config) {
-      { T::update_vector_table(table, config) } noexcept -> std::same_as<void>;
-    } and
-    requires {
-      // Verify that the accessor template instantiates cleanly using a default configuration NTTP
-      // value.
-      typename T::template accessor<int, Board, typename T::configuration{}>;
-    } and
-    ValidDeviceAccessor<typename T::template accessor<int, Board, typename T::configuration{}>,
-                        T::id()>;
+    requires(const typename Definition::configuration& configuration, VectorTable<8>& table) {
+      typename Definition::configuration;
+      requires std::is_default_constructible_v<typename Definition::configuration>;
+
+      { Definition::id() } -> std::convertible_to<DeviceId>;
+      { Definition::dependencies(configuration) };
+
+      requires requires {
+        {
+          Definition::template is_valid<typename Definition::configuration{}>()
+        } -> std::convertible_to<bool>;
+      };
+
+      requires requires {
+        typename Definition::template accessor<typename Definition::configuration{}, Board>;
+      };
+
+      Definition::template update_vector_table<8>(table, configuration);
+    };
 
 }  // namespace tvsc::hal2::devices
