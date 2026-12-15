@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "gtest/gtest.h"
+#include "hal2/devices/device_definitions.h"
 
 namespace tvsc::hal2::devices {
 
@@ -208,10 +209,14 @@ TEST(TypeAccumulatorTest, JoinCombinesTwoAccumulatorsInOrder) {
 
 TEST(TypeAccumulatorTest, JoinUniqueDeduplicatesAgainstLhsAndWithinRhs) {
   using EmptyRhs = TypeAccumulator<A, B>::JoinUnique<TypeAccumulator<>>;
+  using EmptyLhs = TypeAccumulator<>::JoinUnique<TypeAccumulator<B, C, C, D, A, E, E>>;
   using Merged = TypeAccumulator<A, B>::JoinUnique<TypeAccumulator<B, C, C, D, A, E, E>>;
+  using DuplicateLhs = TypeAccumulator<A, B, A>::JoinUnique<TypeAccumulator<B, C, C, D, A>>;
 
   static_assert(std::is_same_v<EmptyRhs, TypeAccumulator<A, B>>);
+  static_assert(std::is_same_v<EmptyLhs, TypeAccumulator<B, C, D, A, E>>);
   static_assert(std::is_same_v<Merged, TypeAccumulator<A, B, C, D, E>>);
+  static_assert(std::is_same_v<DuplicateLhs, TypeAccumulator<A, B, A, C, D>>);
 }
 
 TEST(TypeAccumulatorTest, JoinIfFiltersRhsUsingPredicate) {
@@ -220,7 +225,7 @@ TEST(TypeAccumulatorTest, JoinIfFiltersRhsUsingPredicate) {
   static_assert(std::is_same_v<Filtered, TypeAccumulator<A, B, C, D, A>>);
 }
 
-TEST(TypeAccumulatorTest, MemberMapTransformsAccumulatorTypes) {
+TEST(TypeAccumulatorTest, MapTransformsAccumulatorTypes) {
   using EmptyMapped = TypeAccumulator<>::Map<RotateTag>;
   using Mapped = TypeAccumulator<A, B>::Map<RotateTag>;
 
@@ -228,31 +233,10 @@ TEST(TypeAccumulatorTest, MemberMapTransformsAccumulatorTypes) {
   static_assert(std::is_same_v<Mapped, TypeAccumulator<B, C>>);
 }
 
-TEST(TypeAccumulatorTest, NamespaceMapBuildsTypeAccumulatorFromContainer) {
-  constexpr std::array<int, 0> EMPTY_VALUES{};
-  constexpr std::array<int, 3> VALUES{1, 2, 3};
-
-  using EmptyResult = MapToTypes<IntConstantTag, EMPTY_VALUES>;
-  using Result = MapToTypes<IntConstantTag, VALUES>;
-
-  static_assert(std::is_same_v<EmptyResult, TypeAccumulator<>>);
-  static_assert(std::is_same_v<Result, TypeAccumulator<std::integral_constant<int, 1>,  //
-                                                       std::integral_constant<int, 2>,  //
-                                                       std::integral_constant<int, 3>>>);
-}
-
 TEST(TypeAccumulatorTest, AppendIfEvaluatesCandidateTypeRatherThanExistingElements) {
   // B matches IsBOrC, but candidate type D does not.
   using Result = TypeAccumulator<B>::AppendIf<IsBOrC, D>;
   static_assert(std::is_same_v<Result, TypeAccumulator<B>>);
-}
-
-TEST(TypeAccumulatorTest, NamespaceMapSupportsTupleContainer) {
-  static constexpr std::array<int, 2> PAIR{42, 1};
-  using Mapped = MapToTypes<IntConstantTag, PAIR>;
-
-  static_assert(std::is_same_v<Mapped, TypeAccumulator<std::integral_constant<int, 42>,
-                                                       std::integral_constant<int, 1>>>);
 }
 
 TEST(TypeAccumulatorTest, ForEachWorksAtRuntime) {

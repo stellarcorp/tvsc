@@ -38,7 +38,7 @@ struct MatchImpl<Predicate> final {
 
 template <typename Accumulator, typename T>
 struct NotInAccumulator {
-  static constexpr bool value = !Accumulator::template contains<T>;
+  static constexpr bool value = not Accumulator::template contains<T>;
 };
 
 template <template <typename Accumulator, typename Type> class Predicate,  //
@@ -167,16 +167,6 @@ struct TypeAccumulator final {
   template <template <typename> class Fn>
   using Map = TypeAccumulator<typename Fn<Types>::type...>;
 };
-
-/**
- * Map a container of values into a TypeAccumulator using the FunctionType.
- */
-template <template <auto> class FunctionType, auto container>
-using MapToTypes =
-    typename decltype([]<std::size_t... indices>(std::index_sequence<indices...>) consteval {
-      return std::type_identity<
-          TypeAccumulator<typename FunctionType<std::get<indices>(container)>::type...>>{};
-    }(std::make_index_sequence<std::tuple_size_v<decltype(container)>>{}))::type;
 
 namespace internal {
 
