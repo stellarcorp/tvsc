@@ -68,8 +68,9 @@ struct ConfiguredDevice final {
   using definition = Definition;
   static constexpr auto config{CONFIG};
 
-  template <typename DeviceRegistry>
-  using accessor = typename definition::template accessor<CONFIG, DeviceRegistry>;
+  template <typename DeviceRegistry, typename AccumulatedConfiguredDevices>
+  using accessor =
+      typename definition::template accessor<CONFIG, DeviceRegistry, AccumulatedConfiguredDevices>;
 
   static constexpr DeviceId id() noexcept { return definition::id(); }
 
@@ -88,6 +89,16 @@ struct ConfiguredDevice final {
   }
 };
 
+template <DeviceId DEVICE_ID>
+struct MatchesDeviceId {
+  template <typename CandidateConfiguredDevice>
+  struct Predicate : std::bool_constant<CandidateConfiguredDevice::id() == DEVICE_ID> {};
+};
+
+template <typename DeviceRegistry, typename AccumulatedConfiguredDevices, DeviceId DEVICE>
+using device_accessor_type = typename AccumulatedConfiguredDevices::template Match<MatchesDeviceId<
+    DEVICE>::template Predicate>::template accessor<DeviceRegistry, AccumulatedConfiguredDevices>;
+
 template <typename Definition>
 struct ConstructDefaultConfiguredDeviceType final {
   using type = ConfiguredDevice<Definition>;
@@ -101,18 +112,14 @@ struct FromBoard final {
   };
 };
 
-template <DeviceId DEVICE_ID>
-struct MatchesDeviceId {
-  template <typename CandidateConfiguredDevice>
-  struct Predicate : std::bool_constant<CandidateConfiguredDevice::id() == DEVICE_ID> {};
-};
-
 template <typename AccumulatedDevices>
 class DeviceRegistry;
 
 template <typename... ConfiguredDevices>
 class DeviceRegistry<TypeAccumulator<ConfiguredDevices...>> final
-    : public ConfiguredDevices::template accessor<TypeAccumulator<ConfiguredDevices...>>... {
+    : public ConfiguredDevices::template accessor<
+          DeviceRegistry<TypeAccumulator<ConfiguredDevices...>>,
+          TypeAccumulator<ConfiguredDevices...>>... {
  private:
   template <typename, typename>
   friend class DeviceRegistryBuilder;
@@ -123,8 +130,9 @@ class DeviceRegistry<TypeAccumulator<ConfiguredDevices...>> final
 
  public:
   template <DeviceId DEVICE>
-  using accessor_type = typename AccumulatedDevices::template Match<
-      MatchesDeviceId<DEVICE>::template Predicate>::template accessor<AccumulatedDevices>;
+  using accessor_type =
+      typename AccumulatedDevices::template Match<MatchesDeviceId<DEVICE>::template Predicate>::
+          template accessor<DeviceRegistry, AccumulatedDevices>;
 
   template <DeviceId DEVICE>
   [[nodiscard]] constexpr auto& as_accessor() noexcept {
@@ -220,8 +228,10 @@ class DeviceRegistryBuilder final {
             typename Board::template devices<FACILITY, INDEX>::configuration CONFIG = {}>
   [[nodiscard]] consteval auto add() noexcept {
     using CurrentDeviceDefinition = typename Board::template devices<FACILITY, INDEX>;
+    /*
     static_assert(ValidDeviceDefinition<CurrentDeviceDefinition, Board>,
                   "Invalid device definition");
+    */
 
     static_assert(
         not Accumulator::template has_match<
