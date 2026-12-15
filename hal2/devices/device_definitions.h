@@ -54,26 +54,4 @@ struct UnconfigurableDevice {
   }
 };
 
-template <typename Definition, typename Board>
-concept ValidDeviceDefinition =
-    requires(const typename Definition::configuration& configuration, VectorTable<8>& table) {
-      typename Definition::configuration;
-      requires std::is_default_constructible_v<typename Definition::configuration>;
-
-      { Definition::id() } -> std::convertible_to<DeviceId>;
-      { Definition::dependencies(configuration) };
-
-      requires requires {
-        {
-          Definition::template is_valid<typename Definition::configuration{}>()
-        } -> std::convertible_to<bool>;
-      };
-
-      requires requires {
-        typename Definition::template accessor<typename Definition::configuration{}, Board>;
-      };
-
-      Definition::template update_vector_table<8>(table, configuration);
-    };
-
 }  // namespace tvsc::hal2::devices
