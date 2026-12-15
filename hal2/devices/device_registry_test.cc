@@ -1,367 +1,461 @@
 #include "hal2/devices/device_registry.h"
 
-#include <cstddef>
-
 #include "gtest/gtest.h"
 #include "hal2/devices/device.h"
 #include "hal2/devices/device_definitions.h"
 #include "hal2/devices/vector_table.h"
 
-// Symbols provided by startup assembly and the linker. These empty versions are provided here to
-// make the tests work.
 extern "C" {
-char _estack[0];
-void Reset_Handler(void) {}
+// These are required by vector_table.h. They are automatically defined in embedded systems via the
+// linker script and the startup assembly.
+void Reset_Handler() {
+  // Do nothing.
+}
+
+char _estack[] = "End of stack.";
 }
 
 namespace tvsc::hal2::devices {
 
-template <typename DeviceRegistry, typename Board, size_t I2C_INDEX>
-struct ImuAccessor {
-  using I2cBus = accessor_type<DeviceRegistry, Board, DeviceId{Facility::I2C_FACILITY, I2C_INDEX}>;
-
-  int modifiable_value{42};
-  bool initialized_at_compile_time{std::is_constant_evaluated()};
-
-  // Production accessors would return an actual device here, not an int.
-  int imu0() {
-    auto i2c_accessor{static_cast<I2cBus&>(static_cast<DeviceRegistry&>(*this))};
-    return i2c_accessor.get() + 100;
-  }
-  int get() { return imu0(); }
+// Simple non-templated hardware devices for testing.
+struct CoreClockController final {
+  int frequency_megahertz{80};
 };
 
-template <typename DeviceRegistry>
-struct SystickAccessor {
-  int systick() { return 200; }
-  int get() { return systick(); }
+struct SecondaryClockController final {
+  int frequency_megahertz{80};
 };
 
-struct I2cConfiguration final {
-  int sda_pin{-1};
-  int sck_pin{-1};
-  constexpr auto operator<=>(const I2cConfiguration&) const = default;
-};
-static constexpr I2cConfiguration INVALID_CONFIGURATION{.sda_pin{127}, .sck_pin{127}};
-
-template <typename DeviceRegistry, size_t INDEX, I2cConfiguration CONFIG>
-struct I2cAccessor;
-
-template <typename DeviceRegistry, I2cConfiguration CONFIG>
-struct I2cAccessor<DeviceRegistry, 0, CONFIG> {
-  constexpr int i2c0() const noexcept { return 300; }
-  constexpr int get() const noexcept { return i2c0(); }
-
-  [[nodiscard]] constexpr int sda_pin() const noexcept { return CONFIG.sda_pin; }
-  [[nodiscard]] constexpr int sck_pin() const noexcept { return CONFIG.sck_pin; }
+struct SerialPort final {
+  int baud_rate{115200};
+  int last_byte{0};
 };
 
-template <typename DeviceRegistry, I2cConfiguration CONFIG>
-struct I2cAccessor<DeviceRegistry, 1, CONFIG> {
-  constexpr int i2c1() const noexcept { return 400; }
-  constexpr int get() const noexcept { return i2c1(); }
-
-  [[nodiscard]] constexpr int sda_pin() const noexcept { return CONFIG.sda_pin; }
-  [[nodiscard]] constexpr int sck_pin() const noexcept { return CONFIG.sck_pin; }
+struct WatchdogTimer final {
+  int timeout_milliseconds{1000};
 };
 
-template <typename DeviceRegistry>
-struct RccAccessor {
-  int rcc() { return 1000; }
-  int get() { return rcc(); }
+struct RfReceiver final {
+  size_t queue_size{1};
 };
 
-inline void systick_isr() noexcept {}
-inline void i2c0_ev_isr() noexcept {}
-inline void i2c0_er_isr() noexcept {}
-inline void i2c1_ev_isr() noexcept {}
-inline void i2c1_er_isr() noexcept {}
+// Two distinct configuration types for two devices, plus an empty
+// configuration type for the third device.
+struct ClockConfiguration final {
+  int frequency_megahertz{80};
+  bool enable_external_oscillator{true};
 
-static constexpr size_t NUM_ISRS{23};
-// Note that these are test values, not the real interrupt numbers, but yes, the real values (on ARM
-// at least) can be negative.
-static constexpr int SYSTICK_IRQn{-3};
-static constexpr int I2C0_EV_IRQn{4};
-static constexpr int I2C0_ER_IRQn{6};
-static constexpr int I2C1_EV_IRQn{5};
-static constexpr int I2C1_ER_IRQn{7};
+  constexpr bool operator==(const ClockConfiguration&) const = default;
+};
+
+struct SerialConfiguration final {
+  int baud_rate{115200};
+  int parity_mode{0};
+
+  constexpr bool operator==(const SerialConfiguration&) const = default;
+};
+
+struct EmptyConfiguration final {
+  constexpr bool operator==(const EmptyConfiguration&) const = default;
+};
+
+// Three accessor templates taking non-type configuration and registry type.
+// WatchdogTimer ignores its configuration value.
+template <size_t INDEX, ClockConfiguration CONFIGURATION, typename RegistryType>
+class ClockControllerAccessor;
+
+template <typename RegistryType>
+class ClockControllerAccessor<0, ClockConfiguration{}, RegistryType> {
+ public:
+  constexpr ClockControllerAccessor() noexcept : controller_{} {}
+
+  [[nodiscard]] constexpr auto& get() noexcept { return controller_; }
+  [[nodiscard]] constexpr const auto& get() const noexcept { return controller_; }
+
+ private:
+  CoreClockController controller_;
+};
+
+template <ClockConfiguration CONFIGURATION, typename RegistryType>
+class ClockControllerAccessor<1, CONFIGURATION, RegistryType> {
+ public:
+  constexpr ClockControllerAccessor() noexcept : controller_{CONFIGURATION.frequency_megahertz} {}
+
+  [[nodiscard]] constexpr auto& get() noexcept { return controller_; }
+  [[nodiscard]] constexpr const auto& get() const noexcept { return controller_; }
+
+ private:
+  SecondaryClockController controller_;
+};
+
+template <size_t INDEX, SerialConfiguration CONFIGURATION, typename RegistryType>
+class SerialPortAccessor {
+ public:
+  constexpr SerialPortAccessor() noexcept
+      : serial_port_{CONFIGURATION.baud_rate, CONFIGURATION.parity_mode} {}
+
+  [[nodiscard]] constexpr auto& get() noexcept { return serial_port_; }
+  [[nodiscard]] constexpr const auto& get() const noexcept { return serial_port_; }
+
+ private:
+  SerialPort serial_port_;
+};
+
+template <auto IGNORED_CONFIGURATION, typename RegistryType>
+class WatchdogTimerAccessor {
+ public:
+  constexpr WatchdogTimerAccessor() noexcept = default;
+
+  [[nodiscard]] constexpr auto& get() noexcept { return watchdog_timer_; }
+  [[nodiscard]] constexpr const auto& get() const noexcept { return watchdog_timer_; }
+
+ private:
+  WatchdogTimer watchdog_timer_;
+};
+
+template <auto IGNORED_CONFIGURATION, typename RegistryType>
+class RfReceiverAccessor {
+ public:
+  constexpr RfReceiverAccessor() noexcept = default;
+
+  [[nodiscard]] constexpr auto& get() noexcept { return transceiver_; }
+  [[nodiscard]] constexpr const auto& get() const noexcept { return transceiver_; }
+
+ private:
+  RfReceiver transceiver_;
+};
+
+static constexpr DeviceId CORE_CLOCK_ID{Facility::RCC_FACILITY, 0};
+static constexpr DeviceId SECONDARY_CLOCK_ID{Facility::RCC_FACILITY, 1};
+static constexpr DeviceId TIMER_ID{Facility::TIMER_FACILITY, 0};
+static constexpr DeviceId USART0_ID{Facility::USART_FACILITY, 0};
+static constexpr DeviceId USART1_ID{Facility::USART_FACILITY, 1};
+static constexpr DeviceId RF_RECEIVER_ID{Facility::RF_RECEIVER_FACILITY, 0};
 
 template <Facility FACILITY, size_t INDEX>
 struct DeviceDefinition;
 
+// 1. Primary clock controller (no dependencies).
 template <>
-struct DeviceDefinition<Facility::IMU_FACILITY, 0> : public UnconfigurableDevice {
-  static constexpr size_t I2C_INDEX{1};
+struct DeviceDefinition<Facility::RCC_FACILITY, 0> final {
+  using configuration = ClockConfiguration;
 
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
-  using accessor = ImuAccessor<DeviceRegistry, Board, I2C_INDEX>;
+  static constexpr DeviceId id() noexcept { return CORE_CLOCK_ID; }
 
-  [[nodiscard]] static constexpr DeviceId id() noexcept { return {Facility::IMU_FACILITY, 0}; }
-  [[nodiscard]] static constexpr const char* name() noexcept { return "imu"; }
-  [[nodiscard]] static constexpr auto dependencies(const configuration&) noexcept {
-    return std::array{DeviceId{Facility::I2C_FACILITY, I2C_INDEX}};
-  }
-};
-
-template <>
-struct DeviceDefinition<Facility::SYSTICK_FACILITY, 0> : public UnconfigurableDevice {
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
-  using accessor = SystickAccessor<DeviceRegistry>;
-
-  static constexpr DeviceId id() noexcept { return {Facility::SYSTICK_FACILITY, 0}; }
-  [[nodiscard]] static constexpr const char* name() noexcept { return "systick"; }
-  template <size_t NUM_ISRS>
-  static constexpr void update_vector_table(VectorTable<NUM_ISRS>& table,
-                                            const configuration&) noexcept {
-    table.add_arm_isr(SYSTICK_IRQn, &systick_isr);
-  }
-};
-
-template <size_t INDEX>
-struct DeviceDefinition<Facility::I2C_FACILITY, INDEX> {
-  static constexpr DeviceId id() noexcept { return {Facility::I2C_FACILITY, INDEX}; }
-  [[nodiscard]] static constexpr const char* name() noexcept {
-    if constexpr (INDEX == 0) {
-      return "i2c0";
-    } else if constexpr (INDEX == 1) {
-      return "i2c1";
-    }
-  }
-
-  using configuration = I2cConfiguration;
-
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
-  using accessor = I2cAccessor<DeviceRegistry, INDEX, CONFIG>;
-
-  template <configuration CONFIG>
+  template <configuration CONFIGURATION>
   static constexpr bool is_valid() noexcept {
-    return CONFIG != INVALID_CONFIGURATION;
+    return CONFIGURATION.frequency_megahertz > 0 and CONFIGURATION.frequency_megahertz <= 480;
   }
 
-  static constexpr auto dependencies(const configuration&) noexcept {
-    return std::array{DeviceId{Facility::SYSTICK_FACILITY, 0}, DeviceId{Facility::RCC_FACILITY, 0}};
-  }
-
-  template <size_t NUM_ISRS>
-  static constexpr void update_vector_table(VectorTable<NUM_ISRS>& table,
-                                            const configuration&) noexcept {
-    if constexpr (INDEX == 0) {
-      table.add_arm_isr(I2C0_EV_IRQn, &i2c0_ev_isr);
-      table.add_arm_isr(I2C0_ER_IRQn, &i2c0_er_isr);
-    } else if constexpr (INDEX == 1) {
-      table.add_arm_isr(I2C1_EV_IRQn, &i2c1_ev_isr);
-      table.add_arm_isr(I2C1_ER_IRQn, &i2c1_er_isr);
-    }
-  }
-};
-
-template <>
-struct DeviceDefinition<Facility::RCC_FACILITY, 0> : public UnconfigurableDevice {
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
-  using accessor = RccAccessor<DeviceRegistry>;
-
-  static constexpr DeviceId id() noexcept { return {Facility::RCC_FACILITY, 0}; }
-  static constexpr const char* name() noexcept { return "rcc"; }
   static constexpr auto dependencies(const configuration&) noexcept {
     return std::array<DeviceId, 0>{};
   }
+
+  template <configuration CONFIGURATION, typename RegistryType>
+  using accessor = ClockControllerAccessor<id().index, CONFIGURATION, RegistryType>;
+
+  template <size_t NUMBER_OF_INTERRUPTS>
+  static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>&,
+                                            const configuration&) noexcept {}
 };
 
-struct Board final {
+// 2. Secondary clock controller
+template <>
+struct DeviceDefinition<Facility::RCC_FACILITY, 1> final {
+  using configuration = ClockConfiguration;
+
+  static constexpr DeviceId id() noexcept { return SECONDARY_CLOCK_ID; }
+
+  template <configuration CONFIGURATION>
+  static constexpr bool is_valid() noexcept {
+    return CONFIGURATION.frequency_megahertz > 0 and CONFIGURATION.frequency_megahertz <= 240;
+  }
+
+  static constexpr auto dependencies(const configuration&) noexcept {
+    return std::array<DeviceId, 1>{CORE_CLOCK_ID};
+  }
+
+  template <configuration CONFIGURATION, typename RegistryType>
+  using accessor = ClockControllerAccessor<id().index, CONFIGURATION, RegistryType>;
+
+  template <size_t NUMBER_OF_INTERRUPTS>
+  static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>&,
+                                            const configuration&) noexcept {}
+};
+
+// 3. First serial port
+template <>
+struct DeviceDefinition<Facility::USART_FACILITY, 0> final {
+  using configuration = SerialConfiguration;
+
+  static constexpr DeviceId id() noexcept { return USART0_ID; }
+
+  template <configuration CONFIGURATION>
+  static constexpr bool is_valid() noexcept {
+    return CONFIGURATION.baud_rate > 0 and CONFIGURATION.baud_rate <= 921600;
+  }
+
+  static constexpr auto dependencies(const configuration&) noexcept {
+    return std::array<DeviceId, 1>{CORE_CLOCK_ID};
+  }
+
+  template <configuration CONFIGURATION, typename RegistryType>
+  using accessor = SerialPortAccessor<id().index, CONFIGURATION, RegistryType>;
+
+  template <size_t NUMBER_OF_INTERRUPTS>
+  static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>& table,
+                                            const configuration&) noexcept {
+    if constexpr (NUMBER_OF_INTERRUPTS > 1) {
+      table.register_handler(1, []() noexcept {});
+    }
+  }
+};
+
+// 4. Second serial port
+template <>
+struct DeviceDefinition<Facility::USART_FACILITY, 1> final {
+  using configuration = SerialConfiguration;
+
+  static constexpr DeviceId id() noexcept { return USART1_ID; }
+
+  template <configuration CONFIGURATION>
+  static constexpr bool is_valid() noexcept {
+    return CONFIGURATION.baud_rate > 0 and CONFIGURATION.baud_rate <= 115200;
+  }
+
+  static constexpr auto dependencies(const configuration&) noexcept {
+    return std::array<DeviceId, 2>{
+        SECONDARY_CLOCK_ID,
+        TIMER_ID,
+    };
+  }
+
+  template <configuration CONFIGURATION, typename RegistryType>
+  using accessor = SerialPortAccessor<id().index, CONFIGURATION, RegistryType>;
+
+  template <size_t NUMBER_OF_INTERRUPTS>
+  static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>& table,
+                                            const configuration&) noexcept {
+    if constexpr (NUMBER_OF_INTERRUPTS > 2) {
+      table.register_handler(2, []() noexcept {});
+    }
+  }
+};
+
+// 5. Watchdog timer (empty configuration type; no dependencies).
+template <>
+struct DeviceDefinition<Facility::TIMER_FACILITY, 0> final {
+  using configuration = EmptyConfiguration;
+
+  static constexpr DeviceId id() noexcept { return TIMER_ID; }
+
+  template <configuration>
+  static constexpr bool is_valid() noexcept {
+    return true;
+  }
+
+  static constexpr auto dependencies(const configuration&) noexcept {
+    return std::array<DeviceId, 0>{};
+  }
+
+  template <configuration CONFIGURATION, typename RegistryType>
+  using accessor = WatchdogTimerAccessor<CONFIGURATION, RegistryType>;
+
+  template <size_t NUMBER_OF_INTERRUPTS>
+  static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>& table,
+                                            const configuration&) noexcept {
+    if constexpr (NUMBER_OF_INTERRUPTS > 3) {
+      table.register_handler(3, []() noexcept {});
+    }
+  }
+};
+template <>
+struct DeviceDefinition<Facility::RF_RECEIVER_FACILITY, 0> final {
+  using configuration = EmptyConfiguration;
+
+  static constexpr DeviceId id() noexcept { return RF_RECEIVER_ID; }
+
+  template <configuration>
+  static constexpr bool is_valid() noexcept {
+    return true;
+  }
+
+  static constexpr auto dependencies(const configuration&) noexcept {
+    return std::array{USART1_ID};
+  }
+
+  template <configuration CONFIGURATION, typename RegistryType>
+  using accessor = RfReceiverAccessor<CONFIGURATION, RegistryType>;
+
+  template <size_t NUMBER_OF_INTERRUPTS>
+  static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>& table,
+                                            const configuration&) noexcept {
+    if constexpr (NUMBER_OF_INTERRUPTS > 4) {
+      table.register_handler(4, []() noexcept {});
+    }
+  }
+};
+
+struct TestBoard final {
   template <Facility FACILITY, size_t INDEX>
   using devices = DeviceDefinition<FACILITY, INDEX>;
 };
 
-static_assert(ValidDeviceDefinition<DeviceDefinition<Facility::IMU_FACILITY, 0>, Board>);
-static_assert(ValidDeviceDefinition<DeviceDefinition<Facility::SYSTICK_FACILITY, 0>, Board>);
-static_assert(ValidDeviceDefinition<DeviceDefinition<Facility::I2C_FACILITY, 0>, Board>);
-static_assert(ValidDeviceDefinition<DeviceDefinition<Facility::I2C_FACILITY, 1>, Board>);
-static_assert(ValidDeviceDefinition<DeviceDefinition<Facility::RCC_FACILITY, 0>, Board>);
-
-TEST(DeviceRegistryBuilderTest, CanConstructDeviceRegistry) {
-  auto device_registry_builder{DeviceRegistryBuilder<Board>{}
-                                   .add<Facility::RCC_FACILITY, 0>()
-                                   .add<Facility::SYSTICK_FACILITY, 0>()
-                                   .add<Facility::I2C_FACILITY, 0>()
-                                   .add<Facility::I2C_FACILITY, 1>()
-                                   .add<Facility::IMU_FACILITY, 0>()};
-
-  auto device_registry{device_registry_builder.registry()};
-
-  EXPECT_EQ(device_registry.rcc(), 1000);
-  EXPECT_EQ(device_registry.systick(), 200);
-  EXPECT_EQ(device_registry.i2c0(), 300);
-  EXPECT_EQ(device_registry.i2c1(), 400);
-  EXPECT_EQ(device_registry.imu0(), device_registry.i2c1() + 100);
+TEST(DeviceRegistryTest, DeviceDefinitionsSatisfyValidDeviceDefinitionConcept) {
+  static_assert(ValidDeviceDefinition<DeviceDefinition<Facility::RCC_FACILITY, 0>, TestBoard>);
+  static_assert(ValidDeviceDefinition<DeviceDefinition<Facility::RCC_FACILITY, 1>, TestBoard>);
+  static_assert(ValidDeviceDefinition<DeviceDefinition<Facility::USART_FACILITY, 0>, TestBoard>);
+  static_assert(ValidDeviceDefinition<DeviceDefinition<Facility::USART_FACILITY, 1>, TestBoard>);
+  static_assert(ValidDeviceDefinition<DeviceDefinition<Facility::TIMER_FACILITY, 0>, TestBoard>);
+  static_assert(
+      ValidDeviceDefinition<DeviceDefinition<Facility::RF_RECEIVER_FACILITY, 0>, TestBoard>);
 }
 
-TEST(DeviceRegistryBuilderTest, AddsDependencies) {
-  auto device_registry_builder{
-      DeviceRegistryBuilder<Board>{}             //
-          .add<Facility::SYSTICK_FACILITY, 0>()  //
-          .add<Facility::IMU_FACILITY, 0>()      //
+TEST(DeviceRegistryTest, BuildsRegistryAndAccessesConfiguredDevices) {
+  static constexpr ClockConfiguration secondary_clock_configuration{
+      .frequency_megahertz = 160,
+      .enable_external_oscillator = true,
+  };
+  static constexpr SerialConfiguration serial_configuration{
+      .baud_rate = 9600,
+      .parity_mode = 1,
   };
 
-  auto device_registry{device_registry_builder.registry()};
+  static constexpr auto builder = DeviceRegistryBuilder<TestBoard>{}                             //
+                                      .add<CORE_CLOCK_ID>()                                      //
+                                      .add<SECONDARY_CLOCK_ID, secondary_clock_configuration>()  //
+                                      .add<USART0_ID, serial_configuration>();
 
-  EXPECT_EQ(device_registry.systick(), 200);
-  EXPECT_EQ(device_registry.i2c1(), 400);
-  EXPECT_EQ(device_registry.imu0(), device_registry.i2c1() + 100);
+  static_assert(builder.is_valid());
+
+  static constinit auto registry = builder.registry();
+  auto& clock = registry.get_device<CORE_CLOCK_ID>();
+  auto& secondary_clock = registry.get_device<SECONDARY_CLOCK_ID>();
+  auto& serial = registry.get_device<USART0_ID>();
+
+  EXPECT_EQ(clock.frequency_megahertz, 80);
+  EXPECT_EQ(secondary_clock.frequency_megahertz, 160);
+  EXPECT_EQ(serial.baud_rate, 9600);
 }
 
-TEST(DeviceRegistryBuilderTest, AddsDependenciesTransitively) {
-  auto device_registry_builder{
-      DeviceRegistryBuilder<Board>{}             //
-          .add<Facility::SYSTICK_FACILITY, 0>()  //
-          .add<Facility::IMU_FACILITY, 0>()      //
+TEST(DeviceRegistryTest, ResolvesDirectDependenciesAutomatically) {
+  static constexpr auto builder = DeviceRegistryBuilder<TestBoard>{}  //
+                                      .add<CORE_CLOCK_ID>()           //
+                                      .add<USART1_ID>();
+
+  static_assert(builder.is_valid());
+
+  static constinit auto registry = builder.registry();
+  auto& primary_clock = registry.get_device<CORE_CLOCK_ID>();
+  auto& secondary_clock = registry.get_device<SECONDARY_CLOCK_ID>();
+  auto& watchdog = registry.get_device<TIMER_ID>();
+  auto& serial_one = registry.get_device<USART1_ID>();
+
+  EXPECT_EQ(primary_clock.frequency_megahertz, 80);
+  EXPECT_EQ(secondary_clock.frequency_megahertz, 80);
+  EXPECT_EQ(watchdog.timeout_milliseconds, 1000);
+  EXPECT_EQ(serial_one.baud_rate, 115200);
+}
+
+TEST(DeviceRegistryTest, ResolvesTransitiveDependenciesAutomatically) {
+  static constexpr auto builder = DeviceRegistryBuilder<TestBoard>{}  //
+                                      .add<USART1_ID>();
+
+  static_assert(builder.is_valid());
+
+  static constinit auto registry = builder.registry();
+  auto& primary_clock = registry.get_device<CORE_CLOCK_ID>();
+  auto& secondary_clock = registry.get_device<SECONDARY_CLOCK_ID>();
+  auto& watchdog = registry.get_device<TIMER_ID>();
+  auto& serial_one = registry.get_device<USART1_ID>();
+
+  EXPECT_EQ(primary_clock.frequency_megahertz, 80);
+  EXPECT_EQ(secondary_clock.frequency_megahertz, 80);
+  EXPECT_EQ(watchdog.timeout_milliseconds, 1000);
+  EXPECT_EQ(serial_one.baud_rate, 115200);
+}
+
+TEST(DeviceRegistryTest, DetectsExistingDirectDependenciesWithConfigurations) {
+  static constexpr int SECONDARY_CLOCK_FREQUENCY_MHZ{16};
+  static constexpr auto builder =
+      DeviceRegistryBuilder<TestBoard>{}                                                      //
+          .add<SECONDARY_CLOCK_ID, {.frequency_megahertz = SECONDARY_CLOCK_FREQUENCY_MHZ}>()  //
+          .add<USART1_ID>();
+
+  static_assert(builder.is_valid());
+
+  static constinit auto registry = builder.registry();
+  auto& primary_clock = registry.get_device<CORE_CLOCK_ID>();
+  auto& secondary_clock = registry.get_device<SECONDARY_CLOCK_ID>();
+  auto& watchdog = registry.get_device<TIMER_ID>();
+  auto& serial_one = registry.get_device<USART1_ID>();
+
+  EXPECT_EQ(secondary_clock.frequency_megahertz, SECONDARY_CLOCK_FREQUENCY_MHZ);
+  EXPECT_EQ(primary_clock.frequency_megahertz, 80);
+  EXPECT_EQ(watchdog.timeout_milliseconds, 1000);
+  EXPECT_EQ(serial_one.baud_rate, 115200);
+}
+
+TEST(DeviceRegistryTest, DetectsExistingTransitiveDependenciesWithConfigurations) {
+  static constexpr int CLOCK_FREQUENCY_MHZ{16};
+  static constexpr auto builder =
+      DeviceRegistryBuilder<TestBoard>{}                                            //
+          .add<SECONDARY_CLOCK_ID, {.frequency_megahertz = CLOCK_FREQUENCY_MHZ}>()  //
+          .add<RF_RECEIVER_ID>();
+
+  static_assert(builder.is_valid());
+
+  static constinit auto registry = builder.registry();
+  auto& primary_clock = registry.get_device<CORE_CLOCK_ID>();
+  auto& secondary_clock = registry.get_device<SECONDARY_CLOCK_ID>();
+  auto& serial_one = registry.get_device<USART1_ID>();
+  auto& rf_receiver = registry.get_device<RF_RECEIVER_ID>();
+
+  EXPECT_EQ(primary_clock.frequency_megahertz, 80);
+  EXPECT_EQ(secondary_clock.frequency_megahertz, CLOCK_FREQUENCY_MHZ);
+  EXPECT_EQ(serial_one.baud_rate, 115200);
+  EXPECT_EQ(rf_receiver.queue_size, 1);
+}
+
+TEST(DeviceRegistryTest, RejectsInvalidDeviceConfiguration) {
+  static constexpr ClockConfiguration invalid_clock_configuration{
+      .frequency_megahertz = -1,
+      .enable_external_oscillator = false,
   };
 
-  auto device_registry{device_registry_builder.registry()};
+  static constexpr auto builder =
+      DeviceRegistryBuilder<TestBoard>{}.add<SECONDARY_CLOCK_ID, invalid_clock_configuration>();
 
-  EXPECT_EQ(device_registry.systick(), 200);
-  EXPECT_EQ(device_registry.i2c1(), 400);
-  EXPECT_EQ(device_registry.imu0(), device_registry.i2c1() + 100);
-  EXPECT_EQ(device_registry.rcc(), 1000);
+  static_assert(not builder.is_valid());
 }
 
-TEST(DeviceRegistryBuilderTest, CanCreateDeviceRegistryAtCompileTime) {
-  constexpr auto device_registry_builder{DeviceRegistryBuilder<Board>{}
-                                             .add<Facility::SYSTICK_FACILITY, 0>()
-                                             .add<Facility::I2C_FACILITY, 0>()
-                                             .add<Facility::I2C_FACILITY, 1>()
-                                             .add<Facility::IMU_FACILITY, 0>()};
+TEST(DeviceRegistryTest, CreatesVectorTableFromConfiguredDevicesEmpty) {
+  static constexpr auto builder = DeviceRegistryBuilder<TestBoard>{}.add<SECONDARY_CLOCK_ID>();
 
-  // By using static constexpr here, we force the initialization of the system at compile-time.
-  // Because the sys object is const, we can also verify compile-time initialization with
-  // static_assert.
-  static constexpr auto device_registry{device_registry_builder.registry()};
-  static_assert(device_registry.initialized_at_compile_time);
-  EXPECT_TRUE(device_registry.initialized_at_compile_time);
+  static constexpr size_t interrupt_count = 8;
+  static constexpr auto vector_table = builder.create_vector_table<interrupt_count>();
+  EXPECT_EQ(vector_table.size(), interrupt_count);
+  EXPECT_EQ(vector_table.count_non_default_isrs(), 0 /* None add an ISR. */);
 }
 
-TEST(DeviceRegistryBuilderTest, CanConfigureDevicesAtCompileTime) {
-  constexpr auto device_registry_builder{
-      DeviceRegistryBuilder<Board>{}
-          .add<Facility::I2C_FACILITY, 0, {.sda_pin = 3, .sck_pin = 5}>()};
+TEST(DeviceRegistryTest, CreatesVectorTableFromConfiguredDevicesFirst) {
+  static constexpr auto builder = DeviceRegistryBuilder<TestBoard>{}.add<USART1_ID>();
 
-  static constexpr auto device_registry{device_registry_builder.registry()};
-  EXPECT_EQ(device_registry.sda_pin(), 3);
-  EXPECT_EQ(device_registry.sck_pin(), 5);
+  static constexpr size_t interrupt_count = 8;
+  static constexpr auto vector_table = builder.create_vector_table<interrupt_count>();
+  EXPECT_EQ(vector_table.size(), interrupt_count);
+  EXPECT_EQ(vector_table.count_non_default_isrs(),
+            2 /* One for each of the DeviceDefinitions that adds an ISR. */);
 }
 
-TEST(DeviceRegistryBuilderTest, DeviceConfigurationValidatedAtCompileTime) {
-  constexpr auto device_registry_builder{DeviceRegistryBuilder<Board>{}
-                                             .add<Facility::I2C_FACILITY, 0,
-                                                  {.sda_pin = INVALID_CONFIGURATION.sda_pin,
-                                                   .sck_pin = INVALID_CONFIGURATION.sck_pin}>()};
+TEST(DeviceRegistryTest, CreatesVectorTableFromConfiguredDevicesSecond) {
+  static constexpr auto builder = DeviceRegistryBuilder<TestBoard>{}.add<RF_RECEIVER_ID>();
 
-  EXPECT_FALSE(device_registry_builder.is_valid());
-  // Next line should not compile. The configuration is invalid so the registry() method should
-  // refuse to generate the DeviceRegistry.
-  // static constexpr auto device_registry{device_registry_builder.registry()};
-}
-
-TEST(DeviceRegistryBuilderTest, CanAddDependenciesAtCompileTime) {
-  constexpr auto device_registry_builder{
-      DeviceRegistryBuilder<Board>{}             //
-          .add<Facility::SYSTICK_FACILITY, 0>()  //
-          .add<Facility::IMU_FACILITY, 0>()      //
-  };
-
-  // By using static constexpr here, we force the initialization of the system at compile-time.
-  // Because the sys object is const, we can also verify compile-time initialization with
-  // static_assert.
-  static constexpr auto device_registry{device_registry_builder.registry()};
-  static_assert(device_registry.initialized_at_compile_time);
-  EXPECT_TRUE(device_registry.initialized_at_compile_time);
-}
-
-TEST(DeviceRegistryBuilderTest, CanCreateModifiableDeviceRegistryAtCompileTime) {
-  constexpr auto device_registry_builder{
-      DeviceRegistryBuilder<Board>{}             //
-          .add<Facility::SYSTICK_FACILITY, 0>()  //
-          .add<Facility::I2C_FACILITY, 1>()      //
-          .add<Facility::I2C_FACILITY, 0>()      //
-          .add<Facility::IMU_FACILITY, 0>()      //
-  };
-
-  // Note that we are using constinit to force initialization at compile-time. The resulting
-  // object is not const, though.
-  static constinit auto device_registry{device_registry_builder.registry()};
-  EXPECT_TRUE(device_registry.initialized_at_compile_time);
-  device_registry.modifiable_value = 3;
-  EXPECT_EQ(device_registry.modifiable_value, 3);
-}
-
-TEST(DeviceRegistryBuilderTest,
-     CanCreateModifiableDeviceRegistryWhileAddingDependenciesTransitivelyAtCompileTime) {
-  constexpr auto device_registry_builder{
-      DeviceRegistryBuilder<Board>{}         //
-          .add<Facility::IMU_FACILITY, 0>()  //
-  };
-
-  // Note that we are using constinit to force initialization at compile-time. The resulting
-  // object is not const, though.
-  static constinit auto device_registry{device_registry_builder.registry()};
-  EXPECT_TRUE(device_registry.initialized_at_compile_time);
-  device_registry.modifiable_value = 3;
-  EXPECT_EQ(device_registry.modifiable_value, 3);
-  EXPECT_EQ(device_registry.imu0(), device_registry.i2c1() + 100);
-  EXPECT_EQ(device_registry.rcc(), 1000);
-}
-
-TEST(DeviceRegistryBuilderTest, CanCreateVectorTable) {
-  auto device_registry_builder{
-      DeviceRegistryBuilder<Board>{}             //
-          .add<Facility::SYSTICK_FACILITY, 0>()  //
-          .add<Facility::I2C_FACILITY, 0>()      //
-          .add<Facility::I2C_FACILITY, 1>()      //
-          .add<Facility::IMU_FACILITY, 0>()      //
-  };
-
-  auto vector_table{device_registry_builder.create_vector_table<NUM_ISRS>()};
-
-  EXPECT_EQ(vector_table.at_arm_isr(SYSTICK_IRQn), &systick_isr);
-  EXPECT_EQ(vector_table.at_arm_isr(I2C0_EV_IRQn), &i2c0_ev_isr);
-  EXPECT_EQ(vector_table.at_arm_isr(I2C0_ER_IRQn), &i2c0_er_isr);
-  EXPECT_EQ(vector_table.at_arm_isr(I2C1_EV_IRQn), &i2c1_ev_isr);
-  EXPECT_EQ(vector_table.at_arm_isr(I2C1_ER_IRQn), &i2c1_er_isr);
-}
-
-TEST(DeviceRegistryBuilderTest, CanCreateVectorTableWhileAddingDependencies) {
-  auto device_registry_builder{
-      DeviceRegistryBuilder<Board>{}         //
-          .add<Facility::IMU_FACILITY, 0>()  //
-  };
-
-  auto vector_table{device_registry_builder.create_vector_table<NUM_ISRS>()};
-
-  EXPECT_EQ(vector_table.at_arm_isr(SYSTICK_IRQn), &systick_isr);
-  EXPECT_EQ(vector_table.at_arm_isr(I2C1_EV_IRQn), &i2c1_ev_isr);
-  EXPECT_EQ(vector_table.at_arm_isr(I2C1_ER_IRQn), &i2c1_er_isr);
-}
-
-TEST(DeviceRegistryBuilderTest, CanCreateVectorTableAtCompileTime) {
-  static constexpr auto device_registry_builder{DeviceRegistryBuilder<Board>{}
-                                                    .add<Facility::SYSTICK_FACILITY, 0>()
-                                                    .add<Facility::I2C_FACILITY, 0>()
-                                                    .add<Facility::I2C_FACILITY, 1>()
-                                                    .add<Facility::IMU_FACILITY, 0>()};
-
-  static constexpr auto vector_table{device_registry_builder.create_vector_table<NUM_ISRS>()};
-  static_assert(vector_table.at_arm_isr(SYSTICK_IRQn) == &systick_isr);
-}
-
-TEST(DeviceRegistryBuilderTest, CanCreateVectorTableWhileAddingDependenciesAtCompileTime) {
-  static constexpr auto device_registry_builder{
-      DeviceRegistryBuilder<Board>{}         //
-          .add<Facility::IMU_FACILITY, 0>()  //
-  };
-
-  static constexpr auto vector_table{device_registry_builder.create_vector_table<NUM_ISRS>()};
-  static_assert(vector_table.at_arm_isr(SYSTICK_IRQn) == &systick_isr);
-  static_assert(vector_table.at_arm_isr(I2C1_EV_IRQn) == &i2c1_ev_isr);
-  static_assert(vector_table.at_arm_isr(I2C1_ER_IRQn) == &i2c1_er_isr);
+  static constexpr size_t interrupt_count = 8;
+  static constexpr auto vector_table = builder.create_vector_table<interrupt_count>();
+  EXPECT_EQ(vector_table.size(), interrupt_count);
+  EXPECT_EQ(vector_table.count_non_default_isrs(),
+            3 /* One for each of the DeviceDefinitions that adds an ISR. */);
 }
 
 }  // namespace tvsc::hal2::devices

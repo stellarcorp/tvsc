@@ -1,0 +1,194 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <concepts>
+#include <ranges>
+#include <type_traits>
+
+#include "hal2/devices/device.h"
+#include "hal2/devices/device_definitions.h"
+#include "hal2/devices/type_accumulator.h"
+#include "hal2/devices/vector_table.h"
+
+namespace tvsc::hal2::devices {
+
+namespace internal {
+
+/**
+ * ConfiguredDevice combines a device definition with a specific configuration instance.
+ */
+template <typename Definition, auto config>
+struct ConfiguredDevice final {
+  using definition = Definition;
+  static constexpr auto CONFIG{config};
+
+  template <typename DeviceRegistry, typename Board>
+  using accessor = typename definition::template accessor<DeviceRegistry, Board, CONFIG>;
+
+  static constexpr DeviceId id() noexcept { return definition::id(); }
+
+  /**
+   * Function to check validity of this device as it will be configured.
+   */
+  // TODO(james): Return something besides just a bool to provide a more informative message to the
+  // user. Include the DeviceId and perhaps an actual error message from the validation function.
+  [[nodiscard]] static constexpr bool is_valid() noexcept {
+    return definition::template is_valid<CONFIG>();
+  }
+
+  template <size_t NUM_ISRS>
+  static constexpr void update_vector_table(VectorTable<NUM_ISRS>& table) noexcept {
+    definition::template update_vector_table<NUM_ISRS>(table, CONFIG);
+  }
+};
+
+template <DeviceId DEVICE_ID>
+struct MatchesDeviceId {
+  template <typename CandidateConfiguredDevice>
+  struct Predicate : std::bool_constant<CandidateConfiguredDevice::id() == DEVICE_ID> {};
+};
+
+/**
+ * DependencyListResolver recursively flattens dependencies for devices in a system,
+ * utilizing default configurations for automatically resolved upstream dependencies.
+ */
+template <typename Board, typename Accumulator, typename Visiting, auto Dependencies, size_t Index>
+struct DependencyListResolver {
+  using type = Accumulator;
+};
+
+template <typename Board, typename Accumulator, typename Visiting, auto Dependencies, size_t Index>
+  requires(Index < Dependencies.size())
+struct DependencyListResolver<Board, Accumulator, Visiting, Dependencies, Index> {
+  static constexpr auto identifier = Dependencies[Index];
+
+  static constexpr bool already_met{
+      Accumulator::template has_match<MatchesDeviceId<identifier>::template Predicate>};
+
+  using CurrentDefinition = typename Board::template devices<identifier.facility, identifier.index>;
+  using CurrentConfigured =
+      ConfiguredDevice<CurrentDefinition, typename CurrentDefinition::configuration{}>;
+
+  // Trigger a compile-time error if this configuration is already an active ancestor.
+  static_assert(not Visiting::template contains<CurrentConfigured>,
+                "Circular dependency detected in device configuration graph.");
+
+  // Resolve sub-dependencies using the default configuration of the dependency.
+  using AccumulatorWithSubDependencies = typename DependencyListResolver<
+      Board, Accumulator, typename Visiting::template Append<CurrentConfigured>,
+      CurrentDefinition::dependencies(typename CurrentDefinition::configuration{}), 0>::type;
+
+  using AccumulatorWithDependency =
+      typename AccumulatorWithSubDependencies::template AppendUnique<CurrentConfigured>;
+
+  using type = std::conditional_t<
+      already_met,
+      typename DependencyListResolver<Board, Accumulator, Visiting, Dependencies, Index + 1>::type,
+      typename DependencyListResolver<Board, AccumulatorWithDependency, Visiting, Dependencies,
+                                      Index + 1>::type>;
+};
+
+}  // namespace internal
+
+template <typename Board, typename Accumulator = TypeAccumulator<>>
+class DeviceRegistry;
+
+template <typename Board, typename... ConfiguredDevices>
+class DeviceRegistry<Board, TypeAccumulator<ConfiguredDevices...>> final
+    : public ConfiguredDevices::template accessor<
+          DeviceRegistry<Board, TypeAccumulator<ConfiguredDevices...>>, Board>... {
+ private:
+  template <typename, typename>
+  friend class DeviceRegistryBuilder;
+
+  using Accumulator = TypeAccumulator<ConfiguredDevices...>;
+  using RegistryType = DeviceRegistry<Board, Accumulator>;
+
+  constexpr DeviceRegistry() noexcept = default;
+
+ public:
+  template <DeviceId DEVICE>
+  using accessor_type =
+      typename Accumulator::template Match<internal::MatchesDeviceId<DEVICE>::template Predicate>::
+          template accessor<RegistryType, Board>;
+
+  template <DeviceId DEVICE>
+  [[nodiscard]] constexpr auto& get_device() noexcept {
+    return static_cast<accessor_type<DEVICE>&>(*this).get();
+  }
+};
+
+// TODO(james): Extract Board as a concept and rephrase the first type parameter below to
+// "Board Board".
+template <typename Board, typename Accumulator = TypeAccumulator<>>
+class DeviceRegistryBuilder;
+
+template <typename Board, typename... ConfiguredDevices>
+class DeviceRegistryBuilder<Board, TypeAccumulator<ConfiguredDevices...>> final {
+ public:
+  constexpr DeviceRegistryBuilder() noexcept = default;
+
+  template <Facility FACILITY, size_t INDEX,
+            typename Board::template devices<FACILITY, INDEX>::configuration CONFIG = {}>
+  [[nodiscard]] consteval auto add() noexcept {
+    using TargetDefinition = typename Board::template devices<FACILITY, INDEX>;
+
+    static_assert(ValidDeviceDefinition<TargetDefinition, Board>, "Invalid device definition");
+    static_assert(
+        (!std::is_same_v<typename ConfiguredDevices::definition, TargetDefinition> && ...),
+        "This device definition has already been added to the system. Each device definition "
+        "(Facility and index pair) must be unique in the system. Either this device was explicitly "
+        "added previously, or it was brought in earlier as a dependency by another device. If the "
+        "latter, adding this device definition earlier in the system builder calls will resolve "
+        "this issue, but you should double-check the configuration of this device.");
+
+    using TargetConfigured = internal::ConfiguredDevice<TargetDefinition, CONFIG>;
+
+    // Resolve all transitive dependencies required by the target configuration using
+    // the configuration's custom or default parameters.
+    using AccumulatorWithDependencies =
+        typename internal::DependencyListResolver<Board,                                  //
+                                                  TypeAccumulator<ConfiguredDevices...>,  //
+                                                  TypeAccumulator<TargetConfigured>,      //
+                                                  TargetDefinition::dependencies(CONFIG), 0>::type;
+
+    using NextAccumulator =
+        typename AccumulatorWithDependencies::template AppendUnique<TargetConfigured>;
+
+    return DeviceRegistryBuilder<Board, NextAccumulator>{};
+  }
+
+  /**
+   * Helper method to allow the addition of devices directly by DeviceId, rather the Facility and
+   * index components.
+   */
+  template <DeviceId DEVICE_ID, typename Board::template devices<
+                                    DEVICE_ID.facility, DEVICE_ID.index>::configuration CONFIG = {}>
+  [[nodiscard]] consteval auto add() noexcept {
+    return add<DEVICE_ID.facility, DEVICE_ID.index, CONFIG>();
+  }
+
+  template <size_t NUM_ISRS = 127>
+  [[nodiscard]] consteval auto create_vector_table() const noexcept {
+    VectorTable<NUM_ISRS> vector_table{};
+    (ConfiguredDevices::template update_vector_table<NUM_ISRS>(vector_table), ...);
+    return vector_table;
+  }
+
+  [[nodiscard]] static constexpr bool is_valid() noexcept {
+    constexpr auto validity{TypeAccumulator<ConfiguredDevices...>::for_each(
+        []<typename Device>() constexpr noexcept {  //
+          return Device::is_valid();
+        })};
+    return std::apply([](auto... valid) constexpr noexcept { return (valid and ...); }, validity);
+  }
+
+  constexpr auto registry() const noexcept {
+    static_assert(is_valid(), "Invalid device configuration parameters.");
+    using ConcreteDeviceRegistry = DeviceRegistry<Board, TypeAccumulator<ConfiguredDevices...>>;
+    return ConcreteDeviceRegistry{};
+  }
+};
+
+}  // namespace tvsc::hal2::devices
