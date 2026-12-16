@@ -37,6 +37,8 @@ struct WatchdogTimer final {
 };
 
 struct RfReceiver final {
+  SerialPort* bus{};
+  SecondaryClockController* bus_clock{};
   size_t queue_size{1};
 };
 
@@ -135,8 +137,23 @@ class WatchdogTimerAccessor {
 template <auto IGNORED_CONFIGURATION, typename DeviceRegistry,
           typename AccumulatedConfiguredDevices>
 class RfReceiverAccessor {
+ private:
+  using SerialBusAccessor =
+      device_accessor_type<DeviceRegistry, AccumulatedConfiguredDevices, USART1_ID>;
+
+  using BusClockAccessor =
+      device_accessor_type<DeviceRegistry, AccumulatedConfiguredDevices, SECONDARY_CLOCK_ID>;
+  /**
+   * Note that attempting to use DeviceRegistry::accessor_type as below will not work. The
+   * DeviceRegistry type is incomplete at the point BusClockAccessor is evaluated.
+   *
+   * using BusClockAccessor = typename DeviceRegistry::template accessor_type<SECONDARY_CLOCK_ID>;
+   */
+
  public:
-  constexpr RfReceiverAccessor() noexcept = default;
+  constexpr RfReceiverAccessor() noexcept
+      : transceiver_(&static_cast<SerialBusAccessor&>(static_cast<DeviceRegistry&>(*this)).get(),
+                     &static_cast<BusClockAccessor&>(static_cast<DeviceRegistry&>(*this)).get()) {}
 
   [[nodiscard]] constexpr auto& get() noexcept { return transceiver_; }
   [[nodiscard]] constexpr const auto& get() const noexcept { return transceiver_; }
@@ -401,6 +418,49 @@ TEST(DeviceRegistryTest, ResolvesTransitiveDependenciesAutomatically) {
   EXPECT_EQ(serial_one.baud_rate, 115200);
 }
 
+template <typename Accumulator, DeviceId DEVICE_ID>
+consteval size_t count_device_id() noexcept {
+  constexpr auto matches = Accumulator::for_each([]<typename CandidateDevice>() constexpr noexcept {
+    return static_cast<size_t>(CandidateDevice::id() == DEVICE_ID);
+  });
+  return std::apply([](auto... counts) constexpr noexcept { return (counts + ... + size_t{0}); },
+                    matches);
+}
+
+TEST(DeviceRegistryTest, RegistryIncludesOneParentAccessorPerDeviceId) {
+  static constexpr auto builder = DeviceRegistryBuilder<TestBoard>{}  //
+                                      .add<USART1_ID>();
+
+  static_assert(builder.is_valid());
+
+  static constinit auto registry = builder.registry();
+  using RegistryType = decltype(registry);
+  using Accumulated = typename RegistryType::AccumulatedDevices;
+
+  Accumulated::for_each([]<typename CurrentDevice>() constexpr noexcept {
+    static_assert(count_device_id<Accumulated, CurrentDevice::id()>() == 1);
+    return 0;
+  });
+}
+
+TEST(DeviceRegistryTest,
+     RegistryIncludesOneParentAccessorPerDeviceIdWithConfiguredTransitiveDependencies) {
+  static constexpr auto builder = DeviceRegistryBuilder<TestBoard>{}  //
+                                      .add<SECONDARY_CLOCK_ID, {.frequency_megahertz = 10}>()
+                                      .add<RF_RECEIVER_ID>();
+
+  static_assert(builder.is_valid());
+
+  static constinit auto registry = builder.registry();
+  using RegistryType = decltype(registry);
+  using Accumulated = typename RegistryType::AccumulatedDevices;
+
+  Accumulated::for_each([]<typename CurrentDevice>() constexpr noexcept {
+    static_assert(count_device_id<Accumulated, CurrentDevice::id()>() == 1);
+    return 0;
+  });
+}
+
 TEST(DeviceRegistryTest, DetectsExistingDirectDependenciesWithConfigurations) {
   static constexpr int SECONDARY_CLOCK_FREQUENCY_MHZ{16};
   static constexpr auto builder =
@@ -441,6 +501,7 @@ TEST(DeviceRegistryTest, DetectsExistingTransitiveDependenciesWithConfigurations
   EXPECT_EQ(secondary_clock.frequency_megahertz, CLOCK_FREQUENCY_MHZ);
   EXPECT_EQ(serial_one.baud_rate, 115200);
   EXPECT_EQ(rf_receiver.queue_size, 1);
+  EXPECT_EQ(rf_receiver.bus_clock->frequency_megahertz, CLOCK_FREQUENCY_MHZ);
 }
 
 TEST(DeviceRegistryTest, RejectsInvalidDeviceConfiguration) {

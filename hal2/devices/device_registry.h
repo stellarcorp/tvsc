@@ -95,6 +95,12 @@ struct MatchesDeviceId {
   struct Predicate : std::bool_constant<CandidateConfiguredDevice::id() == DEVICE_ID> {};
 };
 
+template <typename CurrentAccumulator, typename CandidateConfiguredDevice>
+struct DeviceIdNotInAccumulator {
+  static constexpr bool value = not CurrentAccumulator::template has_match<
+      MatchesDeviceId<CandidateConfiguredDevice::id()>::template Predicate>;
+};
+
 template <typename DeviceRegistry, typename AccumulatedConfiguredDevices, DeviceId DEVICE>
 using device_accessor_type = typename AccumulatedConfiguredDevices::template Match<MatchesDeviceId<
     DEVICE>::template Predicate>::template accessor<DeviceRegistry, AccumulatedConfiguredDevices>;
@@ -120,19 +126,23 @@ class DeviceRegistry<TypeAccumulator<ConfiguredDevices...>> final
     : public ConfiguredDevices::template accessor<
           DeviceRegistry<TypeAccumulator<ConfiguredDevices...>>,
           TypeAccumulator<ConfiguredDevices...>>... {
+ public:
+  using AccumulatedDevices = TypeAccumulator<ConfiguredDevices...>;
+
  private:
   template <typename, typename>
   friend class DeviceRegistryBuilder;
 
-  using AccumulatedDevices = TypeAccumulator<ConfiguredDevices...>;
-
   constexpr DeviceRegistry() noexcept = default;
 
  public:
+  // Note: attempting to use these in the construction of the parent accessors will NOT work. When
+  // those parent classes are being instantiated, this class is incomplete and attempting to
+  // reference even static members like the accessor_type is ill-defined. When referring to a
+  // sibling accessor type, these parent accessors should use device_accessor_type directly. See the
+  // tests for examples.
   template <DeviceId DEVICE>
-  using accessor_type =
-      typename AccumulatedDevices::template Match<MatchesDeviceId<DEVICE>::template Predicate>::
-          template accessor<DeviceRegistry, AccumulatedDevices>;
+  using accessor_type = device_accessor_type<DeviceRegistry, AccumulatedDevices, DEVICE>;
 
   template <DeviceId DEVICE>
   [[nodiscard]] constexpr auto& as_accessor() noexcept {
@@ -254,11 +264,8 @@ class DeviceRegistryBuilder final {
         }(std::make_index_sequence<std::tuple_size_v<decltype(deps)>>{})  //
         )::type;
 
-    // TODO(james): This line is wrong. It joins all unique types from the dependencies. These
-    // unique types will all have the default configuration. They will not match any previously
-    // added dependency if that dependency had a non-default configuration.
     using AccumulatorWithDependencies =
-        typename Accumulator::template JoinUnique<AccumulatedDependencies>;
+        typename Accumulator::template JoinIf<DeviceIdNotInAccumulator, AccumulatedDependencies>;
 
     using CurrentConfiguredDevice = ConfiguredDevice<CurrentDeviceDefinition, CONFIG>;
     using NextAccumulator =
