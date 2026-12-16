@@ -72,12 +72,11 @@ static constexpr DeviceId RF_RECEIVER_ID{Facility::RF_RECEIVER_FACILITY, 0};
 // Three accessor templates taking non-type configuration and registry type.
 // WatchdogTimer ignores its configuration value.
 template <size_t INDEX, ClockConfiguration CONFIGURATION, typename DeviceRegistry,
-          typename AccumulatedConfiguredDevices>
+          typename AccumulatedDevices>
 class ClockControllerAccessor;
 
-template <typename DeviceRegistry, typename AccumulatedConfiguredDevices>
-class ClockControllerAccessor<0, ClockConfiguration{}, DeviceRegistry,
-                              AccumulatedConfiguredDevices> {
+template <typename DeviceRegistry, typename AccumulatedDevices>
+class ClockControllerAccessor<0, ClockConfiguration{}, DeviceRegistry, AccumulatedDevices> {
  public:
   constexpr ClockControllerAccessor() noexcept : controller_{} {}
 
@@ -88,16 +87,11 @@ class ClockControllerAccessor<0, ClockConfiguration{}, DeviceRegistry,
   CoreClockController controller_;
 };
 
-template <ClockConfiguration CONFIGURATION, typename DeviceRegistry,
-          typename AccumulatedConfiguredDevices>
-class ClockControllerAccessor<1, CONFIGURATION, DeviceRegistry, AccumulatedConfiguredDevices> {
- private:
-  using CoreClockAccessorType =
-      device_accessor_type<DeviceRegistry, AccumulatedConfiguredDevices, CORE_CLOCK_ID>;
-
+template <ClockConfiguration CONFIGURATION, typename DeviceRegistry, typename AccumulatedDevices>
+class ClockControllerAccessor<1, CONFIGURATION, DeviceRegistry, AccumulatedDevices> {
  public:
   constexpr ClockControllerAccessor() noexcept
-      : controller_{&static_cast<CoreClockAccessorType&>(static_cast<DeviceRegistry&>(*this)).get(),
+      : controller_{&get_device<DeviceRegistry, AccumulatedDevices, CORE_CLOCK_ID>(*this),
                     CONFIGURATION.frequency_megahertz} {}
 
   [[nodiscard]] constexpr auto& get() noexcept { return controller_; }
@@ -108,7 +102,7 @@ class ClockControllerAccessor<1, CONFIGURATION, DeviceRegistry, AccumulatedConfi
 };
 
 template <size_t INDEX, SerialConfiguration CONFIGURATION, typename DeviceRegistry,
-          typename AccumulatedConfiguredDevices>
+          typename AccumulatedDevices>
 class SerialPortAccessor {
  public:
   constexpr SerialPortAccessor() noexcept
@@ -121,8 +115,7 @@ class SerialPortAccessor {
   SerialPort serial_port_;
 };
 
-template <auto IGNORED_CONFIGURATION, typename DeviceRegistry,
-          typename AccumulatedConfiguredDevices>
+template <auto IGNORED_CONFIGURATION, typename DeviceRegistry, typename AccumulatedDevices>
 class WatchdogTimerAccessor {
  public:
   constexpr WatchdogTimerAccessor() noexcept = default;
@@ -134,26 +127,12 @@ class WatchdogTimerAccessor {
   WatchdogTimer watchdog_timer_;
 };
 
-template <auto IGNORED_CONFIGURATION, typename DeviceRegistry,
-          typename AccumulatedConfiguredDevices>
+template <auto IGNORED_CONFIGURATION, typename DeviceRegistry, typename AccumulatedDevices>
 class RfReceiverAccessor {
- private:
-  using SerialBusAccessor =
-      device_accessor_type<DeviceRegistry, AccumulatedConfiguredDevices, USART1_ID>;
-
-  using BusClockAccessor =
-      device_accessor_type<DeviceRegistry, AccumulatedConfiguredDevices, SECONDARY_CLOCK_ID>;
-  /**
-   * Note that attempting to use DeviceRegistry::accessor_type as below will not work. The
-   * DeviceRegistry type is incomplete at the point BusClockAccessor is evaluated.
-   *
-   * using BusClockAccessor = typename DeviceRegistry::template accessor_type<SECONDARY_CLOCK_ID>;
-   */
-
  public:
   constexpr RfReceiverAccessor() noexcept
-      : transceiver_(&static_cast<SerialBusAccessor&>(static_cast<DeviceRegistry&>(*this)).get(),
-                     &static_cast<BusClockAccessor&>(static_cast<DeviceRegistry&>(*this)).get()) {}
+      : transceiver_(&get_device<DeviceRegistry, AccumulatedDevices, USART1_ID>(*this),
+                     &get_device<DeviceRegistry, AccumulatedDevices, SECONDARY_CLOCK_ID>(*this)) {}
 
   [[nodiscard]] constexpr auto& get() noexcept { return transceiver_; }
   [[nodiscard]] constexpr const auto& get() const noexcept { return transceiver_; }
@@ -181,10 +160,9 @@ struct DeviceDefinition<Facility::RCC_FACILITY, 0> final {
     return std::array<DeviceId, 0>{};
   }
 
-  template <configuration CONFIGURATION, typename DeviceRegistry,
-            typename AccumulatedConfiguredDevices>
-  using accessor = ClockControllerAccessor<id().index, CONFIGURATION, DeviceRegistry,
-                                           AccumulatedConfiguredDevices>;
+  template <configuration CONFIGURATION, typename DeviceRegistry, typename AccumulatedDevices>
+  using accessor =
+      ClockControllerAccessor<id().index, CONFIGURATION, DeviceRegistry, AccumulatedDevices>;
 
   template <size_t NUMBER_OF_INTERRUPTS>
   static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>&,
@@ -207,10 +185,9 @@ struct DeviceDefinition<Facility::RCC_FACILITY, 1> final {
     return std::array<DeviceId, 1>{CORE_CLOCK_ID};
   }
 
-  template <configuration CONFIGURATION, typename DeviceRegistry,
-            typename AccumulatedConfiguredDevices>
-  using accessor = ClockControllerAccessor<id().index, CONFIGURATION, DeviceRegistry,
-                                           AccumulatedConfiguredDevices>;
+  template <configuration CONFIGURATION, typename DeviceRegistry, typename AccumulatedDevices>
+  using accessor =
+      ClockControllerAccessor<id().index, CONFIGURATION, DeviceRegistry, AccumulatedDevices>;
 
   template <size_t NUMBER_OF_INTERRUPTS>
   static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>&,
@@ -233,10 +210,9 @@ struct DeviceDefinition<Facility::USART_FACILITY, 0> final {
     return std::array<DeviceId, 1>{CORE_CLOCK_ID};
   }
 
-  template <configuration CONFIGURATION, typename DeviceRegistry,
-            typename AccumulatedConfiguredDevices>
+  template <configuration CONFIGURATION, typename DeviceRegistry, typename AccumulatedDevices>
   using accessor =
-      SerialPortAccessor<id().index, CONFIGURATION, DeviceRegistry, AccumulatedConfiguredDevices>;
+      SerialPortAccessor<id().index, CONFIGURATION, DeviceRegistry, AccumulatedDevices>;
 
   template <size_t NUMBER_OF_INTERRUPTS>
   static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>& table,
@@ -266,10 +242,9 @@ struct DeviceDefinition<Facility::USART_FACILITY, 1> final {
     };
   }
 
-  template <configuration CONFIGURATION, typename DeviceRegistry,
-            typename AccumulatedConfiguredDevices>
+  template <configuration CONFIGURATION, typename DeviceRegistry, typename AccumulatedDevices>
   using accessor =
-      SerialPortAccessor<id().index, CONFIGURATION, DeviceRegistry, AccumulatedConfiguredDevices>;
+      SerialPortAccessor<id().index, CONFIGURATION, DeviceRegistry, AccumulatedDevices>;
 
   template <size_t NUMBER_OF_INTERRUPTS>
   static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>& table,
@@ -296,10 +271,8 @@ struct DeviceDefinition<Facility::TIMER_FACILITY, 0> final {
     return std::array<DeviceId, 0>{};
   }
 
-  template <configuration CONFIGURATION, typename DeviceRegistry,
-            typename AccumulatedConfiguredDevices>
-  using accessor =
-      WatchdogTimerAccessor<CONFIGURATION, DeviceRegistry, AccumulatedConfiguredDevices>;
+  template <configuration CONFIGURATION, typename DeviceRegistry, typename AccumulatedDevices>
+  using accessor = WatchdogTimerAccessor<CONFIGURATION, DeviceRegistry, AccumulatedDevices>;
 
   template <size_t NUMBER_OF_INTERRUPTS>
   static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>& table,
@@ -324,9 +297,8 @@ struct DeviceDefinition<Facility::RF_RECEIVER_FACILITY, 0> final {
     return std::array{USART1_ID};
   }
 
-  template <configuration CONFIGURATION, typename DeviceRegistry,
-            typename AccumulatedConfiguredDevices>
-  using accessor = RfReceiverAccessor<CONFIGURATION, DeviceRegistry, AccumulatedConfiguredDevices>;
+  template <configuration CONFIGURATION, typename DeviceRegistry, typename AccumulatedDevices>
+  using accessor = RfReceiverAccessor<CONFIGURATION, DeviceRegistry, AccumulatedDevices>;
 
   template <size_t NUMBER_OF_INTERRUPTS>
   static constexpr void update_vector_table(VectorTable<NUMBER_OF_INTERRUPTS>& table,

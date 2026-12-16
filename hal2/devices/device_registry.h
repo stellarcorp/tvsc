@@ -68,9 +68,9 @@ struct ConfiguredDevice final {
   using definition = Definition;
   static constexpr auto config{CONFIG};
 
-  template <typename DeviceRegistry, typename AccumulatedConfiguredDevices>
+  template <typename DeviceRegistry, typename AccumulatedDevices>
   using accessor =
-      typename definition::template accessor<CONFIG, DeviceRegistry, AccumulatedConfiguredDevices>;
+      typename definition::template accessor<CONFIG, DeviceRegistry, AccumulatedDevices>;
 
   static constexpr DeviceId id() noexcept { return definition::id(); }
 
@@ -101,9 +101,16 @@ struct DeviceIdNotInAccumulator {
       MatchesDeviceId<CandidateConfiguredDevice::id()>::template Predicate>;
 };
 
-template <typename DeviceRegistry, typename AccumulatedConfiguredDevices, DeviceId DEVICE>
-using device_accessor_type = typename AccumulatedConfiguredDevices::template Match<MatchesDeviceId<
-    DEVICE>::template Predicate>::template accessor<DeviceRegistry, AccumulatedConfiguredDevices>;
+template <typename DeviceRegistry, typename AccumulatedDevices, DeviceId DEVICE>
+using device_accessor_type =
+    typename AccumulatedDevices::template Match<MatchesDeviceId<DEVICE>::template Predicate>::
+        template accessor<DeviceRegistry, AccumulatedDevices>;
+
+template <typename DeviceRegistry, typename AccumulatedDevices, DeviceId DEVICE>
+[[nodiscard]] static constexpr auto& get_device(auto& registry) noexcept {
+  using accessor = device_accessor_type<DeviceRegistry, AccumulatedDevices, DEVICE>;
+  return static_cast<accessor&>(static_cast<DeviceRegistry&>(registry)).get();
+}
 
 template <typename Definition>
 struct ConstructDefaultConfiguredDeviceType final {
