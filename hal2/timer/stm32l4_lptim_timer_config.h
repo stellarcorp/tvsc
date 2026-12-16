@@ -1,11 +1,9 @@
 #pragma once
 
 #include "hal2/devices/device.h"
-#include "hal2/rcc/oscillator.h"
+#include "hal2/devices/device_registry.h"
 #include "hal2/timer/stm32l4_lptim_timer.h"
 #include "hal2/timer/timer.h"
-#include "third_party/stm32/stm32.h"
-#include "third_party/stm32/stm32_hal.h"
 
 namespace tvsc::hal2::timer {
 
@@ -16,19 +14,17 @@ namespace tvsc::hal2::timer {
 // TODO(james): Determine what value this should have if both LP timers are in use.
 static constexpr size_t LSI_OSCILLATOR_INDEX{1};
 
-template <typename DeviceRegistry, typename Board, size_t INDEX>
+template <typename DeviceRegistry, typename AccumulatedDevices, size_t INDEX>
 class Stm32L4LowPowerTimerAccessor;
 
-template <typename DeviceRegistry, typename Board>
-class Stm32L4LowPowerTimerAccessor<DeviceRegistry, Board, 0> {
+template <typename DeviceRegistry, typename AccumulatedDevices>
+class Stm32L4LowPowerTimerAccessor<DeviceRegistry, AccumulatedDevices, 0> {
  private:
   static constexpr devices::DeviceId lsi_id{devices::Facility::OSCILLATOR_FACILITY,
                                             LSI_OSCILLATOR_INDEX};
 
-  using LsiOscillatorAccessor = devices::accessor_type<DeviceRegistry, Board, lsi_id>;
-
   Stm32L4Lptim timer_{
-      0, static_cast<LsiOscillatorAccessor&>(static_cast<DeviceRegistry&>(*this)).get()};
+      0, devices::get_device<DeviceRegistry, AccumulatedDevices, lsi_id>(*this)};
 
  public:
   [[nodiscard]] TimerDevice& get() noexcept { return timer_; }
@@ -37,16 +33,14 @@ class Stm32L4LowPowerTimerAccessor<DeviceRegistry, Board, 0> {
   [[nodiscard]] TimerDevice& lp_timer0() noexcept { return get(); }
 };
 
-template <typename DeviceRegistry, typename Board>
-class Stm32L4LowPowerTimerAccessor<DeviceRegistry, Board, 1> {
+template <typename DeviceRegistry, typename AccumulatedDevices>
+class Stm32L4LowPowerTimerAccessor<DeviceRegistry, AccumulatedDevices, 1> {
  private:
   static constexpr devices::DeviceId lsi_id{devices::Facility::OSCILLATOR_FACILITY,
                                             LSI_OSCILLATOR_INDEX};
 
-  using LsiOscillatorAccessor = devices::accessor_type<DeviceRegistry, Board, lsi_id>;
-
   Stm32L4Lptim timer_{
-      1, static_cast<LsiOscillatorAccessor&>(static_cast<DeviceRegistry&>(*this)).get()};
+      1, devices::get_device<DeviceRegistry, AccumulatedDevices, lsi_id>(*this)};
 
  public:
   [[nodiscard]] TimerDevice& get() noexcept { return timer_; }

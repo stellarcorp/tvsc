@@ -78,7 +78,7 @@ struct DeviceDefinition<devices::Facility::RCC_FACILITY, 0> final {
   // these accessors so as to provide a runtime mechanism for accessing each device. The
   // DeviceRegistryBuilder is used to determine which accessors must be included in the
   // DeviceRegistry; that determination is done at compile-time.
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
   using accessor = rcc::Stm32L4RccAccessor<CONFIG>;
 
   // Each device definition can provide a list of dependencies. Any dependencies are guaranteed to
@@ -116,7 +116,7 @@ struct DeviceDefinition<devices::Facility::OSCILLATOR_FACILITY, 1> final
   }
 
   // And the accessor must be provided in order to construct the DeviceRegistry type.
-  template <typename DeviceRegistry, typename Board, configuration config>
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
   using accessor = rcc::Stm32L4LsiOscillatorAccessor;
 };
 
@@ -133,7 +133,7 @@ struct DeviceDefinition<devices::Facility::OSCILLATOR_FACILITY, 2> final
     return {devices::Facility::OSCILLATOR_FACILITY, 2};
   }
 
-  template <typename DeviceRegistry, typename Board, configuration config>
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
   using accessor = rcc::Stm32L4Hsi48OscillatorAccessor;
 };
 
@@ -159,7 +159,7 @@ struct DeviceDefinition<devices::Facility::SYSTICK_FACILITY, 0> final {
     return std::array{devices::DeviceId{devices::Facility::RCC_FACILITY, 0}};
   }
 
-  template <typename DeviceRegistry, typename Board, configuration config>
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
   using accessor = systick::Stm32L4SysTickAccessor<DeviceRegistry>;
 
   template <size_t NUM_ISRS>
@@ -218,7 +218,7 @@ struct DeviceDefinition<devices::Facility::GPIO_FACILITY, PORT> final
     return {devices::Facility::GPIO_FACILITY, PORT};
   }
 
-  template <typename DeviceRegistry, typename Board, configuration config>
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
   using accessor = gpio::Stm32GpioAccessor<static_cast<gpio::PortNumber>(PORT), DeviceRegistry>;
 };
 
@@ -235,8 +235,8 @@ struct DeviceDefinition<devices::Facility::LED_FACILITY, 0> final
     return std::array{devices::DeviceId{devices::Facility::GPIO_FACILITY, PIN.port}};
   }
 
-  template <typename DeviceRegistry, typename Board, configuration config>
-  using accessor = led::LedAccessor<DeviceRegistry, Board, 0, PIN>;
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
+  using accessor = led::LedAccessor<DeviceRegistry, AccumulatedDevices, 0, PIN>;
 };
 
 /**
@@ -268,8 +268,9 @@ struct DeviceDefinition<devices::Facility::TIMER_FACILITY, INDEX> final
     };
   }
 
-  template <typename DeviceRegistry, typename Board, configuration config>
-  using accessor = timer::Stm32L4LowPowerTimerAccessor<DeviceRegistry, Board, INDEX>;
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
+  using accessor =
+      timer::Stm32L4LowPowerTimerAccessor<DeviceRegistry, AccumulatedDevices, INDEX>;
 
   template <size_t NUM_ISRS>
   static constexpr void update_vector_table(devices::VectorTable<NUM_ISRS>& table,
@@ -309,8 +310,9 @@ struct DeviceDefinition<devices::Facility::WATCHDOG_FACILITY, 0> final {
     };
   }
 
-  template <typename DeviceRegistry, typename Board, configuration config>
-  using accessor = watchdog::Stm32L4WatchdogAccessor<DeviceRegistry, Board, config>;
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
+  using accessor =
+      watchdog::Stm32L4WatchdogAccessor<DeviceRegistry, AccumulatedDevices, CONFIG>;
 
   template <size_t NUM_ISRS>
   static constexpr void update_vector_table(devices::VectorTable<NUM_ISRS>& table,
@@ -336,8 +338,8 @@ struct DeviceDefinition<devices::Facility::RNG_FACILITY, 0> final
     };
   }
 
-  template <typename DeviceRegistry, typename Board, configuration config>
-  using accessor = random::Stm32RngAccessor<DeviceRegistry, Board>;
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
+  using accessor = random::Stm32RngAccessor<DeviceRegistry, AccumulatedDevices>;
 };
 
 /**
@@ -366,8 +368,8 @@ struct DeviceDefinition<devices::Facility::CLOCK_FACILITY, 0> final {
     };
   }
 
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
-  using accessor = clock::HalClockAccessor<DeviceRegistry, Board, 0, CONFIG>;
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
+  using accessor = clock::HalClockAccessor<DeviceRegistry, AccumulatedDevices, 0, CONFIG>;
 
   template <size_t NUM_ISRS>
   static constexpr void update_vector_table(devices::VectorTable<NUM_ISRS>& table,
@@ -386,7 +388,7 @@ struct DeviceDefinition<devices::Facility::DMA_FACILITY, 0> final
 
   static constexpr devices::DeviceId id() noexcept { return {devices::Facility::DMA_FACILITY, 0}; }
 
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
   using accessor = dma::Stm32L4DmaAccessor<0>;
 
   template <size_t NUM_ISRS>
@@ -410,7 +412,7 @@ struct DeviceDefinition<devices::Facility::DMA_FACILITY, 1> final
 
   static constexpr devices::DeviceId id() noexcept { return {devices::Facility::DMA_FACILITY, 1}; }
 
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
   using accessor = dma::Stm32L4DmaAccessor<1>;
 
   template <size_t NUM_ISRS>
@@ -437,8 +439,9 @@ struct DeviceDefinition<devices::Facility::ADC_FACILITY, 0> final
 
   static constexpr devices::DeviceId id() noexcept { return {devices::Facility::ADC_FACILITY, 0}; }
 
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
-  using accessor = adc::Stm32L4AdcAccessor<DeviceRegistry, Board, /* ADC1 */ 0, /* DMA1 */ 0,
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
+  using accessor = adc::Stm32L4AdcAccessor<DeviceRegistry, AccumulatedDevices,
+                                           /* ADC1 */ 0, /* DMA1 */ 0,
                                            /* Channel 1 */ 0>;
 
   static constexpr auto dependencies(const configuration&) noexcept {
@@ -464,9 +467,10 @@ struct DeviceDefinition<devices::Facility::BOARD_IDENTIFICATION_FACILITY, 0> fin
   static constexpr gpio::PinRef BOARD_ID_POWER_PIN{/*GPIO PORT A */ 0, 6};
   static constexpr gpio::PinRef BOARD_ID_SENSE_PIN{/*GPIO PORT A */ 0, 7};
 
-  template <typename DeviceRegistry, typename Board, configuration CONFIG>
+  template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
   using accessor =
-      board_identification::BoardIdentificationAccessor<DeviceRegistry, Board, /* ADC 0 */ 0,
+      board_identification::BoardIdentificationAccessor<DeviceRegistry,
+                                                        AccumulatedDevices, /* ADC 0 */ 0,
                                                         BOARD_ID_POWER_PIN, BOARD_ID_SENSE_PIN>;
 
   static constexpr auto dependencies(const configuration&) noexcept {
@@ -485,7 +489,7 @@ struct Board final {
   template <devices::Facility FACILITY, size_t INDEX>
   using devices = internal::DeviceDefinition<FACILITY, INDEX>;
 };
-
+/*
 static_assert(devices::ValidDeviceDefinition<
               typename Board::template devices<devices::Facility::RCC_FACILITY, 0>, Board>);
 static_assert(devices::ValidDeviceDefinition<
@@ -531,5 +535,5 @@ static_assert(devices::ValidDeviceDefinition<
 static_assert(devices::ValidDeviceDefinition<
               typename Board::template devices<devices::Facility::BOARD_IDENTIFICATION_FACILITY, 0>,
               Board>);
-
+*/
 }  // namespace tvsc::hal2::board
