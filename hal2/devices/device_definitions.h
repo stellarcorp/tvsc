@@ -8,27 +8,6 @@
 
 namespace tvsc::hal2::devices {
 
-// TODO(james): Add constraint to restrict the DeviceRegistry type parameter to the DeviceRegistry
-// type from a DeviceRegistryBuilder.
-template <typename DeviceRegistry, typename Board, DeviceId Id>
-using accessor_type = typename Board::template devices<Id.facility, Id.index>::template accessor<
-    DeviceRegistry, Board,
-    typename Board::template devices<Id.facility, Id.index>::configuration{}>;
-
-// TODO(james): Add constraint to restrict the DeviceRegistry type parameter to the DeviceRegistry
-// type from a DeviceRegistryBuilder.
-template <DeviceId ID, typename DeviceRegistry>
-[[nodiscard]] constexpr auto& get_device(auto& system) noexcept {
-  return static_cast<DeviceRegistry&>(system).template get_device<ID>();
-}
-
-// TODO(james): Add constraint to restrict the DeviceRegistry type parameter to the DeviceRegistry
-// type from a DeviceRegistryBuilder.
-template <DeviceId ID, typename DeviceRegistry>
-[[nodiscard]] constexpr auto& get_accessor(auto& system) noexcept {
-  return static_cast<DeviceRegistry&>(system).template as_accessor<ID>();
-}
-
 /**
  * Basic device setup when the device does not have any configuration parameters. Note that
  * the methods below can be overridden in child types.
