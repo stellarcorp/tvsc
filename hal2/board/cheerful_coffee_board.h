@@ -269,8 +269,7 @@ struct DeviceDefinition<devices::Facility::TIMER_FACILITY, INDEX> final
   }
 
   template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
-  using accessor =
-      timer::Stm32L4LowPowerTimerAccessor<DeviceRegistry, AccumulatedDevices, INDEX>;
+  using accessor = timer::Stm32L4LowPowerTimerAccessor<DeviceRegistry, AccumulatedDevices, INDEX>;
 
   template <size_t NUM_ISRS>
   static constexpr void update_vector_table(devices::VectorTable<NUM_ISRS>& table,
@@ -311,8 +310,7 @@ struct DeviceDefinition<devices::Facility::WATCHDOG_FACILITY, 0> final {
   }
 
   template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
-  using accessor =
-      watchdog::Stm32L4WatchdogAccessor<DeviceRegistry, AccumulatedDevices, CONFIG>;
+  using accessor = watchdog::Stm32L4WatchdogAccessor<DeviceRegistry, AccumulatedDevices, CONFIG>;
 
   template <size_t NUM_ISRS>
   static constexpr void update_vector_table(devices::VectorTable<NUM_ISRS>& table,
@@ -468,10 +466,8 @@ struct DeviceDefinition<devices::Facility::BOARD_IDENTIFICATION_FACILITY, 0> fin
   static constexpr gpio::PinRef BOARD_ID_SENSE_PIN{/*GPIO PORT A */ 0, 7};
 
   template <configuration CONFIG, typename DeviceRegistry, typename AccumulatedDevices>
-  using accessor =
-      board_identification::BoardIdentificationAccessor<DeviceRegistry,
-                                                        AccumulatedDevices, /* ADC 0 */ 0,
-                                                        BOARD_ID_POWER_PIN, BOARD_ID_SENSE_PIN>;
+  using accessor = board_identification::BoardIdentificationAccessor<
+      DeviceRegistry, AccumulatedDevices, /* ADC 0 */ 0, BOARD_ID_POWER_PIN, BOARD_ID_SENSE_PIN>;
 
   static constexpr auto dependencies(const configuration&) noexcept {
     return std::array{
@@ -489,51 +485,5 @@ struct Board final {
   template <devices::Facility FACILITY, size_t INDEX>
   using devices = internal::DeviceDefinition<FACILITY, INDEX>;
 };
-/*
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::RCC_FACILITY, 0>, Board>);
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::OSCILLATOR_FACILITY, 1>, Board>);
 
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::OSCILLATOR_FACILITY, 2>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::SYSTICK_FACILITY, 0>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::GPIO_FACILITY, 0>, Board>);
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::GPIO_FACILITY, 7>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::WATCHDOG_FACILITY, 0>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::RNG_FACILITY, 0>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::TIMER_FACILITY, 0>, Board>);
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::TIMER_FACILITY, 1>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::LED_FACILITY, 0>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::CLOCK_FACILITY, 0>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::DMA_FACILITY, 0>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::DMA_FACILITY, 1>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::ADC_FACILITY, 0>, Board>);
-
-static_assert(devices::ValidDeviceDefinition<
-              typename Board::template devices<devices::Facility::BOARD_IDENTIFICATION_FACILITY, 0>,
-              Board>);
-*/
 }  // namespace tvsc::hal2::board
