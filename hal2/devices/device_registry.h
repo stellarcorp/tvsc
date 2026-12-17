@@ -245,10 +245,7 @@ class DeviceRegistryBuilder final {
             typename Board::template devices<FACILITY, INDEX>::configuration CONFIG = {}>
   [[nodiscard]] consteval auto add() noexcept {
     using CurrentDeviceDefinition = typename Board::template devices<FACILITY, INDEX>;
-    /*
-    static_assert(ValidDeviceDefinition<CurrentDeviceDefinition, Board>,
-                  "Invalid device definition");
-    */
+    static_assert(ValidDeviceDefinition<CurrentDeviceDefinition>, "Invalid device definition");
 
     static_assert(
         not Accumulator::template has_match<

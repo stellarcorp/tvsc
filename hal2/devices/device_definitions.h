@@ -1,9 +1,11 @@
 #pragma once
 
+#include <concepts>
 #include <cstddef>
 
 #include "hal2/devices/device.h"
 #include "hal2/devices/device_accessors.h"
+#include "hal2/devices/type_accumulator.h"
 #include "hal2/devices/vector_table.h"
 
 namespace tvsc::hal2::devices {
@@ -32,5 +34,31 @@ struct UnconfigurableDevice {
     // No ISRs required by default.
   }
 };
+
+template <typename Definition>
+concept ValidDeviceDefinition =
+    requires(const typename Definition::configuration& config, VectorTable<8>& vector_table) {
+      typename Definition::configuration;
+
+      //{ Definition::name() } -> std::convertible_to<const char*>;
+      { Definition::id() } -> std::same_as<DeviceId>;
+
+      // Static dependency list for a given configuration.
+      { Definition::dependencies(config) };
+
+      // Compile-time configuration validation using default configuration.
+      {
+        Definition::template is_valid<typename Definition::configuration{}>()
+      } -> std::convertible_to<bool>;
+
+      // Accessor alias template parameterized by configuration, an arbitrary registry type, and
+      // accumulated device types.
+      typename Definition::template accessor<typename Definition::configuration{},
+                                             struct SomeRegistry, TypeAccumulator<>>;
+
+      // Vector table update template method.
+      Definition::template update_vector_table<8>(vector_table, config);
+    } and  //
+    true;
 
 }  // namespace tvsc::hal2::devices
